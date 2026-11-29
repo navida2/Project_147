@@ -13,6 +13,8 @@
 #include <MFRC522.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <esp_system.h>    // esp_reset_reason()
+#include <esp_task_wdt.h>  // watchdog: reboot if loop() ever freezes
 #include "secrets.h"   // WIFI_SSID, WIFI_PASS, MQTT_HOST, MQTT_USER, MQTT_PASS, CA_CERT
 
 // ---------- Pins (course pin map) ----------
@@ -35,6 +37,8 @@ const char* TOPIC_GAS     = "smartbin/group7/gas";
 const char* TOPIC_STATUS  = "smartbin/group7/status";
 const char* TOPIC_RFID    = "smartbin/group7/rfid";
 const char* TOPIC_CHORE   = "smartbin/group7/chore";
+const char* TOPIC_INFO    = "smartbin/group7/info";   // why it rebooted + how often it lost Wi-Fi/MQTT
+const int   WDT_TIMEOUT_S = 30;   // no loop() pass for 30 s -> reboot (TLS connect is capped at 15 s)
 const unsigned long SAMPLE_EVERY_MS  = 1000;    // read sensor, update LEDs/OLED every 1 s
 const unsigned long PUBLISH_EVERY_MS = 10000;   // send to EMQX every 10 s
 
@@ -107,6 +111,28 @@ int  choreBefore = -1, choreLowCount = 0;
 char choreUid[32] = "";
 const char* choreName = "";
 char pendingChore[200] = "";     // chore result waits here until MQTT is connected
+
+// Reliability log: sent on every MQTT connect so every gap in the data can be explained
+const char* resetReason = "";    // why the board last started (power-on, watchdog, crash...)
+unsigned long wifiDrops = 0, mqttDrops = 0, mqttConnects = 0;
+bool wifiWasUp = false, mqttWasUp = false;
+unsigned long wifiDownSince = 0, mqttDownSince = 0;   // millis() when the link went down
+unsigned long lastOutageS = 0;   // how long the last outage lasted, in seconds
+
+const char* resetReasonName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:   return "power_on";    // plugged in / power came back
+    case ESP_RST_SW:        return "software";    // ESP.restart()
+    case ESP_RST_PANIC:     return "crash";       // exception / panic
+    case ESP_RST_INT_WDT:   return "int_watchdog";
+    case ESP_RST_TASK_WDT:  return "task_watchdog";   // loop() froze for WDT_TIMEOUT_S
+    case ESP_RST_WDT:       return "watchdog";
+    case ESP_RST_BROWNOUT:  return "brownout";    // supply voltage dipped (weak USB adapter/cable)
+    case ESP_RST_EXT:       return "reset_pin";   // EN button
+    case ESP_RST_DEEPSLEEP: return "deep_sleep";
+    default:                return "unknown";
+  }
+}
 
 // ---------- Sensor ----------
 // Average many samples because the ESP32 ADC is noisy
@@ -355,7 +381,13 @@ void checkRfid() {
 
 // ---------- Network (non-blocking, so LEDs/buzzer keep working during outages) ----------
 void maintainWiFi() {
-  if (WiFi.status() == WL_CONNECTED) return;
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up != wifiWasUp) {   // count every drop for the reliability log
+    if (!up) { wifiDrops++; wifiDownSince = millis(); Serial.printf("Wi-Fi lost (drop #%lu)\n", wifiDrops); }
+    else if (wifiDownSince) lastOutageS = (millis() - wifiDownSince) / 1000;
+    wifiWasUp = up;
+  }
+  if (up) return;
   if (millis() - lastWifiRetry > 30000) {   // give each attempt 30 s to finish
     lastWifiRetry = millis();
     Serial.printf("Wi-Fi down (status %d), retrying...\n", WiFi.status());
@@ -365,7 +397,14 @@ void maintainWiFi() {
 }
 
 void maintainMQTT() {
-  if (mqtt.connected() || WiFi.status() != WL_CONNECTED) return;
+  bool up = mqtt.connected();
+  if (!up && mqttWasUp) {
+    mqttDrops++;
+    mqttDownSince = millis();
+    Serial.printf("MQTT lost (drop #%lu, state=%d)\n", mqttDrops, mqtt.state());
+  }
+  mqttWasUp = up;
+  if (up || WiFi.status() != WL_CONNECTED) return;
   if (millis() - lastMqttRetry < 5000) return;
   lastMqttRetry = millis();
   Serial.print("Connecting to EMQX... ");
@@ -373,6 +412,21 @@ void maintainMQTT() {
   if (mqtt.connect(clientId.c_str(), MQTT_USER, MQTT_PASS, TOPIC_STATUS, 1, true, "offline")) {
     Serial.println("connected");
     mqtt.publish(TOPIC_STATUS, "online", true);
+    mqttWasUp = true;
+    mqttConnects++;
+    unsigned long outage = mqttDownSince ? (millis() - mqttDownSince) / 1000 : 0;
+    if (lastOutageS > outage) outage = lastOutageS;
+    // First connect after boot says why it booted; later ones say how long we were cut off
+    char info[220];
+    snprintf(info, sizeof(info),
+             "{\"event\":\"%s\",\"reset\":\"%s\",\"wifi_drops\":%lu,\"mqtt_drops\":%lu,"
+             "\"outage_s\":%lu,\"seq\":%lu,\"uptime_s\":%lu,\"rssi\":%d,\"heap\":%u}",
+             mqttConnects == 1 ? "boot" : "reconnect", resetReason, wifiDrops, mqttDrops,
+             mqttConnects == 1 ? 0 : outage, msgCount, millis() / 1000, WiFi.RSSI(), ESP.getFreeHeap());
+    mqtt.publish(TOPIC_INFO, info);
+    Serial.printf("Sent info: %s\n", info);
+    mqttDownSince = 0;
+    lastOutageS = 0;
   } else {
     Serial.print("failed, state=");
     Serial.println(mqtt.state());   // -2 = network/TLS problem, 4/5 = bad username/password
@@ -383,6 +437,13 @@ void maintainMQTT() {
 void setup() {
   Serial.begin(115200);
   delay(500);
+  resetReason = resetReasonName(esp_reset_reason());
+  Serial.printf("Boot, reset reason: %s\n", resetReason);
+
+  // Watchdog: if loop() stops running for WDT_TIMEOUT_S (hung TLS connect, stuck sensor),
+  // the ESP32 reboots itself and the next "info" message says "task_watchdog".
+  esp_task_wdt_init(WDT_TIMEOUT_S, true);
+  esp_task_wdt_add(NULL);
 
   pinMode(LED_RED, OUTPUT);
   pinMode(LED_YEL, OUTPUT);
@@ -422,8 +483,10 @@ void setup() {
 
   clientId = "smartbin-" + String((uint32_t)ESP.getEfuseMac(), HEX);
   net.setCACert(CA_CERT);            // verify we are really talking to EMQX
+  net.setHandshakeTimeout(15);       // default is 120 s, longer than the watchdog
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setBufferSize(512);
+  mqtt.setSocketTimeout(10);
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
@@ -432,6 +495,7 @@ void setup() {
 }
 
 void loop() {
+  esp_task_wdt_reset();   // "still alive" for the watchdog
   updateBeep();
   maintainWiFi();
   maintainMQTT();

@@ -839,6 +839,73 @@
     "wires": []
   },
   {
+    "id": "sb_in_info",
+    "type": "mqtt in",
+    "z": "sb_tab",
+    "name": "boot / reconnect info",
+    "topic": "smartbin/group7/info",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "sb_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 640,
+    "wires": [
+      [
+        "sb_fn_info"
+      ]
+    ]
+  },
+  {
+    "id": "sb_fn_info",
+    "type": "function",
+    "z": "sb_tab",
+    "name": "Boot / reconnect log",
+    "func": "// Device diagnostics (smartbin/group7/info), sent by the bin on every MQTT connect:\n// \"boot\" = it just started (reset says why: power_on, brownout, task_watchdog, crash...)\n// \"reconnect\" = it was cut off for outage_s seconds and came back on its own.\n// Logged to events.csv so the 72-hour report can explain every gap.\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst text = d.event === 'boot'\n    ? 'Booted (' + d.reset + ') at ' + new Date().toLocaleString()\n    : 'Reconnected after ' + d.outage_s + ' s at ' + new Date().toLocaleString();\nnode.status({ fill: d.event === 'boot' ? 'yellow' : 'blue', shape: 'dot', text: text });\nreturn [\n    { payload: text + ' | Wi-Fi drops ' + d.wifi_drops + ', MQTT drops ' + d.mqtt_drops },\n    {\n        csvFile: 'events.csv',\n        csvHeader: ['time', 'event', 'detail'],\n        csvRow: [new Date().toISOString(), d.event,\n                 'reset=' + d.reset + ' outage_s=' + d.outage_s + ' wifi_drops=' + d.wifi_drops +\n                 ' mqtt_drops=' + d.mqtt_drops + ' seq=' + d.seq + ' uptime_s=' + d.uptime_s +\n                 ' rssi=' + d.rssi + ' heap=' + d.heap]\n    }\n];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "",
+    "x": 390,
+    "y": 640,
+    "wires": [
+      [
+        "sb_w_info"
+      ],
+      [
+        "sb_fn_save"
+      ]
+    ]
+  },
+  {
+    "id": "sb_w_info",
+    "type": "ui-text",
+    "z": "sb_tab",
+    "group": "sb_g_rel",
+    "order": 3,
+    "width": "0",
+    "height": "0",
+    "name": "Last restart / reconnect",
+    "label": "Last event",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "#717171",
+    "wrapText": true,
+    "className": "",
+    "x": 660,
+    "y": 640,
+    "wires": []
+  },
+  {
     "id": "sb_fn_save",
     "type": "function",
     "z": "sb_tab",
