@@ -14,8 +14,9 @@ A connected trash can for a shared apartment. It senses how bad the bin smells, 
 | Node-RED dashboard (live gauge + history chart) | Working |
 | Green / yellow / red odor LEDs, buzzer alarm, OLED status | Working |
 | Auto-reconnect after Wi-Fi or broker drops | Working |
-| VL53L0X fill-level sensor | Planned |
-| RFID "who took out the trash" log | Planned |
+| VL53L0X fill-level sensor | Working |
+| RFID card tap + verified chore log (fill before/after) | Working |
+| Node-RED: whose turn, email when full/smelly, CSV storage, 24 h history | Working |
 
 ## How it works
 
@@ -111,10 +112,14 @@ static const char CA_CERT[] PROGMEM = R"(
 1. Install Node.js (LTS), then: `npm install -g --unsafe-perm node-red`
 2. Start it with `node-red` and open http://localhost:1880
 3. ☰ → **Manage palette** → install `@flowfuse/node-red-dashboard`
-4. ☰ → **Import** the flow from `node-red/smartbin-flow.json`, or build it by hand:
-   `mqtt in` (topic `smartbin/group7/gas`, broker on port 8883 with TLS and the Node-RED login) → `change` (set `msg.payload` to `msg.payload.gas_v`) → `gauge` and `chart`
-5. Open the broker node and enter the Node-RED username and password (exports do not include passwords), then **Deploy**.
-6. Dashboard: http://localhost:1880/dashboard
+4. ☰ → **Manage palette** → install `node-red-node-email` (needed before importing).
+5. Delete the old dashboard flow tab and its unused config nodes (only one `ui-base` may exist), then ☰ → **Import** `node-red/smartbin-flow.json`.
+6. Double-click the **EMQX Smart Bin** broker (config sidebar): set the server to your `MQTT_HOST`, and under Security enter the Node-RED username and password (exports never include passwords).
+7. Double-click the **Send email (Gmail)** node: Gmail address + a Gmail *app password*.
+8. Double-click the **Smart Bin** tab and fill `ROOMMATES`, e.g. `{"Navid":"a@uci.edu","Melih":"b@uci.edu","Lucas":"c@uci.edu"}`. Names must match `ALLOWED_TAGS` in `main.cpp`; order = turn order.
+9. **Deploy**. Dashboard: http://localhost:1880/dashboard
+
+CSV logs go to `<home folder>/smartbin-data/` (`readings.csv`, `chores.csv`, `events.csv`). On every start the flow reloads the last 24 h onto the charts and rebuilds the chore log from them.
 
 ## Running it
 
@@ -131,9 +136,11 @@ Quick test: after the 60-second warm-up, breathe on the sensor or hold hand sani
 |---|---|---|
 | `smartbin/group7/gas` | JSON, see below | every 10 s and on level change |
 | `smartbin/group7/status` | `online` / `offline` | retained; `offline` is the MQTT last will, sent by the broker if the bin drops off |
+| `smartbin/group7/rfid` | `{"uid":"BA F4 AC 4F","name":"Navid","allowed":true,"fill_pct":91,"uptime_s":900}` | every card tap |
+| `smartbin/group7/chore` | `{"uid":"BA F4 AC 4F","name":"Navid","fill_before":91,"fill_after":3,"confirmed":true,"reason":"emptied","took_s":48,"uptime_s":948}` | after an allowed tap: `emptied` once the bin reads ≤20% for 5 s and dropped ≥30%; otherwise `not_full`, `no_reading` or `timeout` (10 min). Held until MQTT is connected |
 
 ```json
-{"gas_v":0.512,"baseline_v":0.480,"level":"OK","seq":42,"uptime_s":420,"rssi":-55}
+{"gas_v":0.512,"baseline_v":0.480,"level":"OK","dist_mm":215,"fill_pct":53,"seq":42,"uptime_s":420,"rssi":-55}
 ```
 
 | Field | Meaning |
@@ -141,6 +148,7 @@ Quick test: after the 60-second warm-up, breathe on the sensor or hold hand sani
 | `gas_v` | sensor voltage (V), corrected for the divider |
 | `baseline_v` | learned normal reading (V) |
 | `level` | `OK`, `HIGH` or `ALERT` |
+| `dist_mm` / `fill_pct` | VL53L0X distance and fill level; `-1` = no reading |
 | `seq` | message counter since boot; a jump means messages were missed |
 | `uptime_s` | seconds since boot; a reset means the board rebooted |
 | `rssi` | Wi-Fi signal strength (dBm) |

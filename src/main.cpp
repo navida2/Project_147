@@ -1,6 +1,6 @@
 #include <Arduino.h>
 // Smart Bin - CS147 Group 7
-// MQ-135 gas sensor -> ESP32 -> Wi-Fi -> EMQX (TLS 8883) -> Node-RED
+// MQ-135 gas sensor + VL53L0X fill-level sensor + RC522 RFID reader -> ESP32 -> Wi-Fi -> EMQX (TLS 8883) -> Node-RED
 // Local feedback: green/yellow/red LEDs, buzzer alarm, OLED status screen.
 // Pins follow the course Fall 2026 pin map (Lab 1 handout).
 
@@ -8,6 +8,9 @@
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <SPI.h>
+#include <Wire.h>
+#include <VL53L0X.h>
+#include <MFRC522.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include "secrets.h"   // WIFI_SSID, WIFI_PASS, MQTT_HOST, MQTT_USER, MQTT_PASS, CA_CERT
@@ -20,12 +23,18 @@ const int LED_GRN   = 15;
 const int BUZZER    = 27;
 const int BUTTON_1  = 32;   // press to mute/unmute the buzzer
 const int OLED_CS = 5, OLED_DC = 16, OLED_RST = 17;   // SCK 18, MOSI 23
+const int I2C_SDA   = 21;   // VL53L0X SDA (I2C bus, can be shared with the MPU-6050)
+const int I2C_SCL   = 22;   // VL53L0X SCL
+const int RFID_SS   = 25;   // RC522 SDA/SS. Shares SPI with the OLED: SCK 18, MOSI 23, MISO 19
+const int RFID_RST  = 26;   // RC522 RST
 
 // ---------- Settings ----------
 const float DIVIDER_RATIO = 2.0;          // two equal resistors on AO -> multiply by 2
 const int   MQTT_PORT     = 8883;         // EMQX Serverless only allows TLS
 const char* TOPIC_GAS     = "smartbin/group7/gas";
 const char* TOPIC_STATUS  = "smartbin/group7/status";
+const char* TOPIC_RFID    = "smartbin/group7/rfid";
+const char* TOPIC_CHORE   = "smartbin/group7/chore";
 const unsigned long SAMPLE_EVERY_MS  = 1000;    // read sensor, update LEDs/OLED every 1 s
 const unsigned long PUBLISH_EVERY_MS = 10000;   // send to EMQX every 10 s
 
@@ -34,6 +43,31 @@ const unsigned long PUBLISH_EVERY_MS = 10000;   // send to EMQX every 10 s
 const float YELLOW_RATIO = 1.15;   // 15% above normal -> yellow
 const float RED_RATIO    = 1.30;   // 30% above normal -> red + buzzer
 const unsigned long WARMUP_MS = 60000;   // first minute: just learn the baseline
+
+// Fill level (VL53L0X mounted under the lid, pointing straight down).
+// Measure your bin and set these two distances.
+const int BIN_EMPTY_MM = 400;   // sensor -> bottom of the empty bin
+const int BIN_FULL_MM  = 50;    // sensor -> trash surface when the bin counts as full
+const int FULL_PCT     = 90;    // at or above this the OLED shows FULL
+
+// RFID tags that are allowed (green LED). Everything else is denied (red LED).
+// To add a tag: scan it, copy the UID from the Serial Monitor
+// ("Card UID: 12 AB 34 CD  DENIED"), and replace one of the placeholders below.
+struct Tag { const char* uid; const char* name; };
+const Tag ALLOWED_TAGS[] = {
+  {"BA F4 AC 4F", "Navid"},    // <- replace with a real UID
+  {"29 33 96 3D", "Melih"},    // <- replace with a real UID
+  {"00 00 00 02", "Lucas"},    // <- replace with a real UID
+};
+const unsigned long CARD_SHOW_MS = 3000;   // how long the green/red result stays on
+
+// Chore check (STRIDE "repudiation"): an allowed tap only counts if the bin really
+// gets emptied afterwards. We remember the fill level at the tap, then wait for the
+// VL53L0X to see a nearly empty bin for a few seconds in a row (lid closed again).
+const int EMPTIED_PCT          = 20;   // fill at or below this = emptied
+const int MIN_DROP_PCT         = 30;   // fill must drop at least this much since the tap
+const int EMPTY_CONFIRM_SAMPLES = 5;   // 5 readings in a row (1 per second) must agree
+const unsigned long CHORE_WINDOW_MS = 10UL * 60 * 1000;   // 10 min to empty the bin after tapping
 
 enum Level { LEVEL_OK, LEVEL_HIGH, LEVEL_ALERT };
 const char* LEVEL_NAME[] = {"OK", "HIGH", "ALERT"};
@@ -50,9 +84,29 @@ unsigned long beepUntil = 0;
 const int BUZZER_CH = 0;   // LEDC channel for the buzzer
 unsigned long msgCount = 0;
 float gasVolts = 0, baseline = 0;
+VL53L0X tof;
+bool tofOk = false;
+int distMm  = -1;   // -1 = no valid reading
+int fillPct = -1;
 Level level = LEVEL_OK;
 bool muted = false;
 bool lastButton = HIGH;
+
+MFRC522 rfid(RFID_SS, RFID_RST);
+bool rfidOk = false;
+unsigned long cardShowUntil = 0;   // while millis() < this, LEDs/OLED show the scan result
+bool cardAllowed = false;
+const char* cardName = "";
+char cardUid[32] = "";
+
+int  lastGoodFill = -1;          // last valid fill reading, used when the lid is open at tap time
+bool wasFull = false;            // so a "just became full" reading is sent right away
+bool choreActive = false;        // waiting for the bin to be emptied after an allowed tap
+unsigned long choreStart = 0;
+int  choreBefore = -1, choreLowCount = 0;
+char choreUid[32] = "";
+const char* choreName = "";
+char pendingChore[200] = "";     // chore result waits here until MQTT is connected
 
 // ---------- Sensor ----------
 // Average many samples because the ESP32 ADC is noisy
@@ -86,11 +140,52 @@ Level classify(float v) {
   return LEVEL_OK;
 }
 
+// ---------- Fill-level sensor (VL53L0X) ----------
+bool initTof() {
+  tof.setTimeout(500);
+  if (!tof.init()) return false;
+  tof.startContinuous();   // back-to-back mode, about 33 ms per measurement
+  return true;
+}
+
+// Median of 5 readings: trash surfaces are uneven, so single readings jump around.
+// Returns -1 if the sensor timed out or saw nothing.
+int readDistanceMm() {
+  const int N = 5;
+  int r[N];
+  for (int i = 0; i < N; i++) {
+    r[i] = tof.readRangeContinuousMillimeters();
+    if (tof.timeoutOccurred()) { tofOk = false; return -1; }   // re-init later
+  }
+  for (int i = 1; i < N; i++)   // insertion sort, N is tiny
+    for (int j = i; j > 0 && r[j] < r[j - 1]; j--) { int t = r[j]; r[j] = r[j - 1]; r[j - 1] = t; }
+  int mm = r[N / 2];
+  return (mm >= 8000) ? -1 : mm;   // 8190/8191 = out of range / no target
+}
+
+int distanceToFill(int mm) {
+  if (mm < 0) return -1;
+  float pct = 100.0 * (BIN_EMPTY_MM - mm) / (BIN_EMPTY_MM - BIN_FULL_MM);
+  return constrain((int)(pct + 0.5), 0, 100);
+}
+
 // ---------- Outputs ----------
 void showLeds(Level l) {
   digitalWrite(LED_GRN, l == LEVEL_OK);
   digitalWrite(LED_YEL, l == LEVEL_HIGH);
   digitalWrite(LED_RED, l == LEVEL_ALERT);
+}
+
+// For a few seconds after a scan the LEDs show the RFID result
+// (green = allowed, red = denied), then they go back to the odor level.
+void updateLeds() {
+  if (millis() < cardShowUntil) {
+    digitalWrite(LED_GRN, cardAllowed);
+    digitalWrite(LED_YEL, LOW);
+    digitalWrite(LED_RED, !cardAllowed);
+  } else {
+    showLeds(level);
+  }
 }
 
 // Non-blocking beep using the LEDC PWM hardware directly
@@ -115,6 +210,12 @@ void handleBuzzer(Level l, Level previous) {
   }
 }
 
+// Size-1 text is 6 px per character; line it up against the right edge
+void printRight(int y, const char* s) {
+  oled.setCursor(128 - 6 * strlen(s), y);
+  oled.print(s);
+}
+
 void drawOled() {
   if (!oledOk) return;
   oled.clearDisplay();
@@ -122,7 +223,7 @@ void drawOled() {
 
   oled.setTextSize(1);
   oled.setCursor(0, 0);
-  oled.print("SMART BIN");
+  oled.print(muted ? "MUTED" : "SMART BIN");
   oled.setCursor(72, 0);
   oled.print(WiFi.status() == WL_CONNECTED ? "WiFi" : "----");
   oled.setCursor(104, 0);
@@ -134,16 +235,122 @@ void drawOled() {
 
   oled.setTextSize(1);
   oled.setCursor(0, 36);
-  if (millis() < WARMUP_MS) {
+  if (millis() < cardShowUntil) {
+    if (cardAllowed) oled.printf("Card OK: %s", cardName);
+    else             oled.print("Card DENIED");
+  } else if (choreActive) {
+    oled.printf("Empty it: %s", choreName);
+  } else if (millis() < WARMUP_MS) {
     oled.printf("Warming up... %lus", (WARMUP_MS - millis()) / 1000);
   } else {
     oled.printf("Odor: %s  (%.2fx)", LEVEL_NAME[level], gasVolts / baseline);
   }
+  char buf[12];
+
+  // Row 48: baseline on the left, VL53L0X distance on the right
   oled.setCursor(0, 48);
-  oled.printf("Normal: %.3f V", baseline);
+  oled.printf("Base %.3fV", baseline);
+  if (distMm < 0) snprintf(buf, sizeof(buf), "-- mm");
+  else            snprintf(buf, sizeof(buf), "%d mm", distMm);
+  printRight(48, buf);
+
+  // Row 57: messages sent on the left, fill level on the right
   oled.setCursor(0, 57);
-  oled.printf("Sent: %lu %s", msgCount, muted ? " MUTED" : "");
+  oled.printf("Sent %lu", msgCount);
+  if (fillPct < 0)              snprintf(buf, sizeof(buf), "Fill --");
+  else if (fillPct >= FULL_PCT) snprintf(buf, sizeof(buf), "FULL %d%%", fillPct);
+  else                          snprintf(buf, sizeof(buf), "Fill %d%%", fillPct);
+  printRight(57, buf);
   oled.display();
+}
+
+// ---------- Chore check ----------
+// reason: "emptied" (verified), "not_full" (bin was already near empty at the tap),
+// "no_reading" (no fill reading at the tap), "timeout" (never saw an empty bin in time)
+void finishChore(bool confirmed, const char* reason, int after) {
+  choreActive = false;
+  snprintf(pendingChore, sizeof(pendingChore),
+           "{\"uid\":\"%s\",\"name\":\"%s\",\"fill_before\":%d,\"fill_after\":%d,"
+           "\"confirmed\":%s,\"reason\":\"%s\",\"took_s\":%lu,\"uptime_s\":%lu}",
+           choreUid, choreName, choreBefore, after, confirmed ? "true" : "false", reason,
+           (millis() - choreStart) / 1000, millis() / 1000);
+  Serial.printf("Chore by %s: %s (fill %d%% -> %d%%)\n", choreName, reason, choreBefore, after);
+  if (!muted) {
+    if (confirmed) beep(3000, 150);   // high chirp = chore counted
+    else           beep(400, 300);    // low buzz = not counted
+  }
+}
+
+// Called once per second, after the fill reading
+void updateChore() {
+  if (!choreActive) return;
+  if (fillPct >= 0 && fillPct <= EMPTIED_PCT) choreLowCount++;
+  else choreLowCount = 0;   // lid open or still full: start counting again
+
+  if (choreLowCount >= EMPTY_CONFIRM_SAMPLES) {
+    if (choreBefore < 0)                            finishChore(false, "no_reading", fillPct);
+    else if (choreBefore - fillPct < MIN_DROP_PCT)  finishChore(false, "not_full", fillPct);
+    else                                            finishChore(true, "emptied", fillPct);
+  } else if (millis() - choreStart >= CHORE_WINDOW_MS) {
+    finishChore(false, "timeout", fillPct);
+  }
+}
+
+// ---------- RFID (RC522) ----------
+// Checks for a new card about 10 times a second. A card held on the reader
+// only counts once; the same card is ignored for 2 s after a scan.
+void checkRfid() {
+  static unsigned long lastCheck = 0, lastScan = 0;
+  static char lastUid[32] = "";
+  if (!rfidOk || millis() - lastCheck < 100) return;
+  lastCheck = millis();
+  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
+
+  // UID as hex bytes, e.g. "12 AB 34 CD"
+  char uid[32] = "";
+  for (byte i = 0; i < rfid.uid.size && i < 10; i++) {
+    char hex[4];
+    snprintf(hex, sizeof(hex), i ? " %02X" : "%02X", rfid.uid.uidByte[i]);
+    strcat(uid, hex);
+  }
+  rfid.PICC_HaltA();
+  rfid.PCD_StopCrypto1();
+
+  if (strcmp(uid, lastUid) == 0 && millis() - lastScan < 2000) return;
+  strcpy(lastUid, uid);
+  lastScan = millis();
+
+  cardAllowed = false;
+  cardName = "";
+  for (const Tag& t : ALLOWED_TAGS) {
+    if (strcmp(uid, t.uid) == 0) { cardAllowed = true; cardName = t.name; break; }
+  }
+  strcpy(cardUid, uid);
+  cardShowUntil = millis() + CARD_SHOW_MS;
+
+  // An allowed tap starts (or restarts) the chore check
+  if (cardAllowed) {
+    choreActive   = true;
+    choreStart    = millis();
+    choreLowCount = 0;
+    choreBefore   = (fillPct >= 0) ? fillPct : lastGoodFill;
+    strcpy(choreUid, uid);
+    choreName = cardName;
+  }
+
+  Serial.printf("Card UID: %s  %s %s\n", uid, cardAllowed ? "ALLOWED" : "DENIED", cardName);
+  updateLeds();
+  if (!muted) {
+    if (cardAllowed) beep(2500, 120);   // short high beep = OK
+    else             beep(400, 500);    // long low beep = denied
+  }
+  drawOled();
+
+  char payload[160];
+  snprintf(payload, sizeof(payload),
+           "{\"uid\":\"%s\",\"name\":\"%s\",\"allowed\":%s,\"fill_pct\":%d,\"uptime_s\":%lu}",
+           uid, cardName, cardAllowed ? "true" : "false", fillPct, millis() / 1000);
+  if (mqtt.connected()) mqtt.publish(TOPIC_RFID, payload);
 }
 
 // ---------- Network (non-blocking, so LEDs/buzzer keep working during outages) ----------
@@ -187,7 +394,18 @@ void setup() {
   analogReadResolution(12);
   analogSetPinAttenuation(GAS_PIN, ADC_11db);   // full 0-3.3 V range
 
+  Wire.begin(I2C_SDA, I2C_SCL);
+  tofOk = initTof();
+  if (!tofOk) Serial.println("VL53L0X not found (check SDA=D21, SCL=D22, VIN=3V3, GND)");
+
   SPI.begin();
+  // RC522 first: this also sets its select pin HIGH so it stays off the bus while the OLED talks
+  rfid.PCD_Init();
+  byte rfidVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+  rfidOk = (rfidVersion != 0x00 && rfidVersion != 0xFF);
+  if (rfidOk) Serial.printf("RC522 found (version 0x%02X)\n", rfidVersion);
+  else        Serial.println("RC522 not found (check SDA=D25, SCK=D18, MOSI=D23, MISO=D19, RST=D26, 3.3V, GND)");
+
   oledOk = oled.begin(SSD1306_SWITCHCAPVCC);
   if (oledOk) {
     oled.clearDisplay();
@@ -218,6 +436,14 @@ void loop() {
   maintainWiFi();
   maintainMQTT();
   mqtt.loop();
+  checkRfid();
+  updateLeds();   // switches back from the RFID result to the odor level when it times out
+
+  // A finished chore is kept until the broker has it, so a Wi-Fi drop doesn't lose it
+  if (pendingChore[0] && mqtt.connected() && mqtt.publish(TOPIC_CHORE, pendingChore)) {
+    Serial.printf("Sent chore: %s\n", pendingChore);
+    pendingChore[0] = '\0';
+  }
 
   // Button 1 toggles mute (pressed = LOW). Ignores bounces within 250 ms.
   static unsigned long lastPress = 0;
@@ -236,13 +462,29 @@ void loop() {
     lastSample = millis();
     gasVolts = readGasVolts();
     updateBaseline(gasVolts);
+
+    // Retry if it was missing at boot or timed out. Every 10 s only: a failed
+    // init blocks for about 2 s, which would make the LEDs/OLED lag.
+    static unsigned long lastTofRetry = 0;
+    if (!tofOk && millis() - lastTofRetry >= 10000) {
+      lastTofRetry = millis();
+      tofOk = initTof();
+    }
+    distMm  = tofOk ? readDistanceMm() : -1;
+    fillPct = distanceToFill(distMm);
+    if (fillPct >= 0) {
+      lastGoodFill = fillPct;
+      bool isFull = fillPct >= FULL_PCT;
+      if (isFull != wasFull) { wasFull = isFull; lastPublish = 0; }   // tell Node-RED right away
+    }
+    updateChore();
     Level previous = level;
     level = classify(gasVolts);
-    showLeds(level);
+    updateLeds();
     handleBuzzer(level, previous);
     drawOled();
-    Serial.printf("gas=%.3f V  normal=%.3f V  ratio=%.2fx  %s\n",
-                  gasVolts, baseline, gasVolts / baseline, LEVEL_NAME[level]);
+    Serial.printf("gas=%.3f V  normal=%.3f V  ratio=%.2fx  %s  dist=%d mm  fill=%d%%\n",
+                  gasVolts, baseline, gasVolts / baseline, LEVEL_NAME[level], distMm, fillPct);
 
     // Send right away when the level changes, so the dashboard reacts fast
     if (level != previous) lastPublish = 0;
@@ -252,10 +494,11 @@ void loop() {
   if (lastPublish == 0 || millis() - lastPublish >= PUBLISH_EVERY_MS) {
     lastPublish = millis();
     msgCount++;
-    char payload[200];
+    char payload[256];
     snprintf(payload, sizeof(payload),
-             "{\"gas_v\":%.3f,\"baseline_v\":%.3f,\"level\":\"%s\",\"seq\":%lu,\"uptime_s\":%lu,\"rssi\":%d}",
-             gasVolts, baseline, LEVEL_NAME[level], msgCount, millis() / 1000, WiFi.RSSI());
+             "{\"gas_v\":%.3f,\"baseline_v\":%.3f,\"level\":\"%s\",\"dist_mm\":%d,\"fill_pct\":%d,"
+             "\"seq\":%lu,\"uptime_s\":%lu,\"rssi\":%d}",
+             gasVolts, baseline, LEVEL_NAME[level], distMm, fillPct, msgCount, millis() / 1000, WiFi.RSSI());
     Serial.println(payload);
     if (mqtt.connected()) mqtt.publish(TOPIC_GAS, payload);
   }
