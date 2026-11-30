@@ -24,6 +24,7 @@ const int LED_YEL   = 4;
 const int LED_GRN   = 15;
 const int BUZZER    = 27;
 const int BUTTON_1  = 32;   // press to mute/unmute the buzzer
+const int BUTTON_2  = 33;   // press to count the chore anyway (after a tap)
 const int OLED_CS = 5, OLED_DC = 16, OLED_RST = 17;   // SCK 18, MOSI 23
 const int I2C_SDA   = 21;   // VL53L0X SDA (I2C bus, can be shared with the MPU-6050)
 const int I2C_SCL   = 22;   // VL53L0X SCL
@@ -47,12 +48,19 @@ const unsigned long PUBLISH_EVERY_MS = 10000;   // send to EMQX every 10 s
 const float YELLOW_RATIO = 1.15;   // 15% above normal -> yellow
 const float RED_RATIO    = 1.30;   // 30% above normal -> red + buzzer
 const unsigned long WARMUP_MS = 60000;   // first minute: just learn the baseline
+// The baseline never moves up during an alert, so a smell that won't clear (solvent like
+// a Sharpie soaked into the sensor) would keep the alarm on forever. After this long
+// above normal, the current reading becomes the new normal.
+const unsigned long STUCK_ALERT_MS = 3UL * 60 * 1000;
 
 // Fill level (VL53L0X mounted under the lid, pointing straight down).
 // Measure your bin and set these two distances.
-const int BIN_EMPTY_MM = 400;   // sensor -> bottom of the empty bin
-const int BIN_FULL_MM  = 50;    // sensor -> trash surface when the bin counts as full
+const int BIN_EMPTY_MM = 372;   // sensor -> bottom of the empty bin (measured in our Hefty 12.3 gal can)
+const int BIN_FULL_MM  = 120;   // sensor -> trash surface when the bin counts as full (room left to tie the bag)
 const int FULL_PCT     = 90;    // at or above this the OLED shows FULL
+// With the lid open the sensor looks across the room (measured 500-620 mm), which would
+// read as "0% full". Anything this far past the empty bin is "lid open": no fill reading.
+const int LID_OPEN_MARGIN_MM = 60;
 
 // RFID tags that are allowed (green LED). Everything else is denied (red LED).
 // To add a tag: scan it, copy the UID from the Serial Monitor
@@ -62,16 +70,21 @@ const Tag ALLOWED_TAGS[] = {
   {"BA F4 AC 4F", "Navid"},    // <- replace with a real UID
   {"29 33 96 3D", "Melih"},    // <- replace with a real UID
   {"00 00 00 02", "Lucas"},    // <- replace with a real UID
+  {"39 1F FA 3D", "Roommate 3"},
 };
 const unsigned long CARD_SHOW_MS = 3000;   // how long the green/red result stays on
 
-// Chore check (STRIDE "repudiation"): an allowed tap only counts if the bin really
-// gets emptied afterwards. We remember the fill level at the tap, then wait for the
-// VL53L0X to see a nearly empty bin for a few seconds in a row (lid closed again).
+// Chore check (STRIDE "repudiation"): an allowed tap only counts if the bin really got
+// emptied. "Before" is the fullest the bin was in the last 30 minutes (see fill history),
+// not the reading at the tap, so tapping before or after taking the trash out both work.
+// Then we wait for the VL53L0X to see a nearly empty bin, lid closed, a few seconds in a row.
+// Button 2 counts it anyway; that is logged as "manual" so the log shows it wasn't verified.
 const int EMPTIED_PCT          = 20;   // fill at or below this = emptied
-const int MIN_DROP_PCT         = 30;   // fill must drop at least this much since the tap
+const int MIN_DROP_PCT         = 30;   // fill must have dropped at least this much
 const int EMPTY_CONFIRM_SAMPLES = 5;   // 5 readings in a row (1 per second) must agree
 const unsigned long CHORE_WINDOW_MS = 10UL * 60 * 1000;   // 10 min to empty the bin after tapping
+const int FILL_HISTORY_MIN     = 30;   // how far back "before" looks, in minutes
+const int MIN_SAMPLES_PER_MIN  = 10;   // a minute needs 10+ lid-closed readings to count
 
 enum Level { LEVEL_OK, LEVEL_HIGH, LEVEL_ALERT };
 const char* LEVEL_NAME[] = {"OK", "HIGH", "ALERT"};
@@ -92,6 +105,7 @@ VL53L0X tof;
 bool tofOk = false;
 int distMm  = -1;   // -1 = no valid reading
 int fillPct = -1;
+bool lidOpen = false;
 Level level = LEVEL_OK;
 bool muted = false;
 bool lastButton = HIGH;
@@ -111,6 +125,15 @@ int  choreBefore = -1, choreLowCount = 0;
 char choreUid[32] = "";
 const char* choreName = "";
 char pendingChore[200] = "";     // chore result waits here until MQTT is connected
+unsigned long overrideUntil = 0; // after a "not counted" result, Button 2 can still count it until then
+
+// Fill history: one value per minute (median of that minute's lid-closed readings, so a
+// hand or a bag under the sensor for a few seconds doesn't count), last 30 minutes.
+int fillHistory[FILL_HISTORY_MIN];   // -1 = no reading that minute
+int fillHistIdx = 0;
+int minuteSamples[64];
+int minuteCount = 0;
+unsigned long minuteStart = 0;
 
 // Reliability log: sent on every MQTT connect so every gap in the data can be explained
 const char* resetReason = "";    // why the board last started (power-on, watchdog, crash...)
@@ -266,6 +289,8 @@ void drawOled() {
     else             oled.print("Card DENIED");
   } else if (choreActive) {
     oled.printf("Empty it: %s", choreName);
+  } else if (millis() < overrideUntil) {
+    oled.print("Not counted? Press B2");
   } else if (millis() < WARMUP_MS) {
     oled.printf("Warming up... %lus", (WARMUP_MS - millis()) / 1000);
   } else {
@@ -283,18 +308,62 @@ void drawOled() {
   // Row 57: messages sent on the left, fill level on the right
   oled.setCursor(0, 57);
   oled.printf("Sent %lu", msgCount);
-  if (fillPct < 0)              snprintf(buf, sizeof(buf), "Fill --");
+  if (lidOpen)                  snprintf(buf, sizeof(buf), "Lid open");
+  else if (fillPct < 0)         snprintf(buf, sizeof(buf), "Fill --");
   else if (fillPct >= FULL_PCT) snprintf(buf, sizeof(buf), "FULL %d%%", fillPct);
   else                          snprintf(buf, sizeof(buf), "Fill %d%%", fillPct);
   printRight(57, buf);
   oled.display();
 }
 
+// ---------- Fill history ----------
+int minuteMedian() {
+  if (minuteCount < MIN_SAMPLES_PER_MIN) return -1;
+  int v[64];
+  memcpy(v, minuteSamples, minuteCount * sizeof(int));
+  for (int i = 1; i < minuteCount; i++)   // insertion sort, at most ~60 values
+    for (int j = i; j > 0 && v[j] < v[j - 1]; j--) { int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+  return v[minuteCount / 2];
+}
+
+// Called once per second with the current fill (-1 = lid open / no reading)
+void recordFill(int pct) {
+  if (pct >= 0 && minuteCount < 64) minuteSamples[minuteCount++] = pct;
+  if (millis() - minuteStart >= 60000) {
+    fillHistory[fillHistIdx] = minuteMedian();
+    fillHistIdx = (fillHistIdx + 1) % FILL_HISTORY_MIN;
+    minuteCount = 0;
+    minuteStart = millis();
+  }
+}
+
+// The fullest the bin was in the last 30 minutes (including this minute so far), -1 if unknown
+int highestRecentFill() {
+  int best = minuteMedian();
+  for (int i = 0; i < FILL_HISTORY_MIN; i++)
+    if (fillHistory[i] > best) best = fillHistory[i];
+  return best;
+}
+
+// After a counted chore: the old "full" minutes must not count for the next tap
+void clearFillHistory() {
+  for (int i = 0; i < FILL_HISTORY_MIN; i++) fillHistory[i] = -1;
+  minuteCount = 0;
+  minuteStart = millis();
+}
+
 // ---------- Chore check ----------
-// reason: "emptied" (verified), "not_full" (bin was already near empty at the tap),
-// "no_reading" (no fill reading at the tap), "timeout" (never saw an empty bin in time)
+// reason: "emptied" (verified), "not_full" (bin wasn't full in the last 30 min),
+// "no_reading" (no fill reading at all), "timeout" (never saw an empty bin in time),
+// "manual" (Button 2: counted without checking the fill level)
 void finishChore(bool confirmed, const char* reason, int after) {
   choreActive = false;
+  if (confirmed) {
+    clearFillHistory();
+    overrideUntil = 0;
+  } else {
+    overrideUntil = millis() + CHORE_WINDOW_MS;   // Button 2 can still count it for 10 min
+  }
   snprintf(pendingChore, sizeof(pendingChore),
            "{\"uid\":\"%s\",\"name\":\"%s\",\"fill_before\":%d,\"fill_after\":%d,"
            "\"confirmed\":%s,\"reason\":\"%s\",\"took_s\":%lu,\"uptime_s\":%lu}",
@@ -314,7 +383,8 @@ void updateChore() {
   else choreLowCount = 0;   // lid open or still full: start counting again
 
   if (choreLowCount >= EMPTY_CONFIRM_SAMPLES) {
-    if (choreBefore < 0)                            finishChore(false, "no_reading", fillPct);
+    choreBefore = max(choreBefore, highestRecentFill());   // look back again now that it's empty
+    if (choreBefore < 0)                           finishChore(false, "no_reading", fillPct);
     else if (choreBefore - fillPct < MIN_DROP_PCT)  finishChore(false, "not_full", fillPct);
     else                                            finishChore(true, "emptied", fillPct);
   } else if (millis() - choreStart >= CHORE_WINDOW_MS) {
@@ -323,6 +393,15 @@ void updateChore() {
 }
 
 // ---------- RFID (RC522) ----------
+// PCD_Init() leaves the RST pin as a floating input when it already reads HIGH,
+// so noise (Wi-Fi, OLED) can pull it LOW and reset the reader. Drive it HIGH ourselves.
+void initRfid() {
+  rfid.PCD_Init();
+  pinMode(RFID_RST, OUTPUT);
+  digitalWrite(RFID_RST, HIGH);
+  rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);   // default gain only reads cards right on the coil
+}
+
 // Checks for a new card about 10 times a second. A card held on the reader
 // only counts once; the same card is ignored for 2 s after a scan.
 void checkRfid() {
@@ -330,6 +409,27 @@ void checkRfid() {
   static char lastUid[32] = "";
   if (!rfidOk || millis() - lastCheck < 100) return;
   lastCheck = millis();
+
+  // Every 250 ms (2 register reads, cheap): check the RC522 still has our settings. A reset
+  // also turns its antenna off, so the sooner we notice, the shorter a tap has to be held.
+  // If it reset itself (power dip,
+  // loose RST wire) its registers go back to defaults, the gain drops from max, and it
+  // can't read any card ("Error in communication") until it is set up again.
+  static unsigned long lastHealth = 0, rfidResets = 0;
+  if (millis() - lastHealth >= 250) {
+    lastHealth = millis();
+    byte ver  = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+    byte gain = rfid.PCD_GetAntennaGain();
+    if (ver == 0x00 || ver == 0xFF || gain != MFRC522::RxGain_max) {
+      rfidResets++;
+      // Print the first one, then every 30th, so a flaky supply doesn't flood the monitor
+      if (rfidResets == 1 || rfidResets % 30 == 0)
+        Serial.printf("RC522 reset itself (ver=0x%02X gain=0x%02X), set it up again (%lu times so far)\n",
+                      ver, gain, rfidResets);
+      initRfid();
+      return;
+    }
+  }
   if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
 
   // UID as hex bytes, e.g. "12 AB 34 CD"
@@ -359,7 +459,8 @@ void checkRfid() {
     choreActive   = true;
     choreStart    = millis();
     choreLowCount = 0;
-    choreBefore   = (fillPct >= 0) ? fillPct : lastGoodFill;
+    choreBefore   = highestRecentFill();                  // fullest in the last 30 min
+    if (choreBefore < 0) choreBefore = lastGoodFill;      // just booted: no history yet
     strcpy(choreUid, uid);
     choreName = cardName;
   }
@@ -449,6 +550,8 @@ void setup() {
   pinMode(LED_YEL, OUTPUT);
   pinMode(LED_GRN, OUTPUT);
   pinMode(BUTTON_1, INPUT_PULLUP);
+  pinMode(BUTTON_2, INPUT_PULLUP);
+  clearFillHistory();
   ledcSetup(BUZZER_CH, 2000, 8);
   ledcAttachPin(BUZZER, BUZZER_CH);
   beep(1000, 200);   // startup beep: proves the buzzer works and marks every reboot
@@ -461,7 +564,7 @@ void setup() {
 
   SPI.begin();
   // RC522 first: this also sets its select pin HIGH so it stays off the bus while the OLED talks
-  rfid.PCD_Init();
+  initRfid();
   byte rfidVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
   rfidOk = (rfidVersion != 0x00 && rfidVersion != 0xFF);
   if (rfidOk) Serial.printf("RC522 found (version 0x%02X)\n", rfidVersion);
@@ -521,6 +624,23 @@ void loop() {
   }
   lastButton = b;
 
+  // Button 2 counts the chore anyway: while a chore check is running, or for 10 min after
+  // one was not counted. Sent as reason "manual" so the chore log shows it wasn't verified.
+  static bool lastButton2 = HIGH;
+  static unsigned long lastPress2 = 0;
+  bool b2 = digitalRead(BUTTON_2);
+  if (b2 == LOW && lastButton2 == HIGH && millis() - lastPress2 > 250) {
+    lastPress2 = millis();
+    if (choreActive || millis() < overrideUntil) {
+      finishChore(true, "manual", fillPct);
+    } else {
+      Serial.println("Button 2: no chore to count (tap a card first)");
+      if (!muted) beep(400, 150);
+    }
+    drawOled();
+  }
+  lastButton2 = b2;
+
   // Every second: read sensor, update LEDs, buzzer, OLED
   if (millis() - lastSample >= SAMPLE_EVERY_MS) {
     lastSample = millis();
@@ -535,15 +655,32 @@ void loop() {
       tofOk = initTof();
     }
     distMm  = tofOk ? readDistanceMm() : -1;
-    fillPct = distanceToFill(distMm);
+    lidOpen = distMm > BIN_EMPTY_MM + LID_OPEN_MARGIN_MM;
+    fillPct = lidOpen ? -1 : distanceToFill(distMm);   // a tap with the lid open uses lastGoodFill
     if (fillPct >= 0) {
       lastGoodFill = fillPct;
       bool isFull = fillPct >= FULL_PCT;
       if (isFull != wasFull) { wasFull = isFull; lastPublish = 0; }   // tell Node-RED right away
     }
+    recordFill(fillPct);
     updateChore();
     Level previous = level;
     level = classify(gasVolts);
+
+    // Stuck alert: after STUCK_ALERT_MS above normal, accept this reading as normal.
+    // As the sensor recovers the reading falls below it, and updateBaseline() follows it down.
+    static unsigned long notOkSince = 0;
+    if (level == LEVEL_OK) {
+      notOkSince = 0;
+    } else if (!notOkSince) {
+      notOkSince = millis();
+    } else if (millis() - notOkSince >= STUCK_ALERT_MS) {
+      Serial.printf("Odor high for %lu s, taking %.3f V as the new normal\n",
+                    (millis() - notOkSince) / 1000, gasVolts);
+      baseline = gasVolts;
+      level = LEVEL_OK;
+      notOkSince = 0;
+    }
     updateLeds();
     handleBuzzer(level, previous);
     drawOled();
