@@ -76,6 +76,7 @@ Kit parts follow the course Fall 2026 pin map (Lab 1 handout). The OLED and RC52
 | MQ-135 | DO | not connected |
 | Red / yellow / green LED | via 220 Ω | D2 / D4 / D15 |
 | Button 1 (mute) | other leg to GND | D32 |
+| Button 2 (count chore anyway) | other leg to GND | D33 |
 | Buzzer | other leg to GND | D27 |
 | OLED | GND, VDD, SCK, SDA, RES, DC, CS | GND, 3V3, D18, D23, D17 (TX2), D16 (RX2), D5 |
 | VL53L0X | VIN, GND, SDA, SCL | 3V3, GND, D21, D22 |
