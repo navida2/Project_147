@@ -1,1056 +1,1060 @@
 [
-  {
-    "id": "sb_tab",
-    "type": "tab",
-    "label": "Smart Bin",
-    "disabled": false,
-    "info": "Smart Bin, CS147 Group 7.\n\nDouble-click this tab to set ROOMMATES: the names must match the names in ALLOWED_TAGS in main.cpp, in the order turns should rotate.\n\nCSV files are written to <home>/smartbin-data/.",
-    "env": [
-      {
-        "name": "ROOMMATES",
-        "type": "json",
-        "value": "{\"Navid\": \"\", \"Melih\": \"\", \"Lucas\": \"\", \"Roommate 3\": \"\"}"
-      }
-    ]
-  },
-  {
-    "id": "sb_tls",
-    "type": "tls-config",
-    "name": "EMQX TLS",
-    "cert": "",
-    "key": "",
-    "ca": "",
-    "certname": "",
-    "keyname": "",
-    "caname": "",
-    "servername": "",
-    "verifyservercert": true,
-    "alpnprotocol": ""
-  },
-  {
-    "id": "sb_broker",
-    "type": "mqtt-broker",
-    "name": "EMQX Smart Bin",
-    "broker": "YOUR-DEPLOYMENT.emqxsl.com",
-    "port": "8883",
-    "tls": "sb_tls",
-    "clientid": "",
-    "autoConnect": true,
-    "usetls": true,
-    "protocolVersion": "4",
-    "keepalive": "60",
-    "cleansession": true,
-    "autoUnsubscribe": true,
-    "birthTopic": "",
-    "birthQos": "0",
-    "birthRetain": "false",
-    "birthPayload": "",
-    "birthMsg": {},
-    "closeTopic": "",
-    "closeQos": "0",
-    "closeRetain": "false",
-    "closePayload": "",
-    "closeMsg": {},
-    "willTopic": "",
-    "willQos": "0",
-    "willRetain": "false",
-    "willPayload": "",
-    "willMsg": {},
-    "userProps": "",
-    "sessionExpiry": ""
-  },
-  {
-    "id": "sb_ui_base",
-    "type": "ui-base",
-    "name": "Smart Bin",
-    "path": "/dashboard",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control"
-    ],
-    "showPathInSidebar": false,
-    "showPageTitle": true,
-    "navigationStyle": "default",
-    "titleBarStyle": "default"
-  },
-  {
-    "id": "sb_ui_theme",
-    "type": "ui-theme",
-    "name": "Smart Bin",
-    "colors": {
-      "surface": "#2e7d32",
-      "primary": "#2e7d32",
-      "bgPage": "#eeeeee",
-      "groupBg": "#ffffff",
-      "groupOutline": "#cccccc"
+    {
+        "id": "sb_tab",
+        "type": "tab",
+        "label": "Smart Bin",
+        "disabled": false,
+        "info": "Smart Bin, CS147 Group 7.\n\nDouble-click this tab to set ROOMMATES: the names must match the names in ALLOWED_TAGS in main.cpp, in the order turns should rotate.\n\nCSV files are written to <home>/smartbin-data/.",
+        "env": [
+            {
+                "name": "ROOMMATES",
+                "value": "{\"Navid\":\"navidatashbar@gmail.com\",\"Melih\":\"atashbarnavid@gmail.com\",\"Roommate 3\":\"atashbar@uci.edu\"}",
+                "type": "json"
+            }
+        ]
     },
-    "sizes": {
-      "density": "default",
-      "pagePadding": "12px",
-      "groupGap": "12px",
-      "groupBorderRadius": "4px",
-      "widgetGap": "12px"
-    }
-  },
-  {
-    "id": "sb_ui_page",
-    "type": "ui-page",
-    "name": "Smart Bin",
-    "ui": "sb_ui_base",
-    "path": "/smartbin",
-    "icon": "delete",
-    "layout": "grid",
-    "theme": "sb_ui_theme",
-    "breakpoints": [
-      {
-        "name": "Default",
-        "px": "0",
-        "cols": "3"
-      },
-      {
-        "name": "Tablet",
-        "px": "576",
-        "cols": "6"
-      },
-      {
-        "name": "Small Desktop",
-        "px": "768",
-        "cols": "9"
-      },
-      {
-        "name": "Desktop",
-        "px": "1024",
-        "cols": "12"
-      }
-    ],
-    "order": 1,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "sb_g_now",
-    "type": "ui-group",
-    "name": "Bin right now",
-    "page": "sb_ui_page",
-    "width": "4",
-    "height": "1",
-    "order": 1,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "sb_g_chores",
-    "type": "ui-group",
-    "name": "Whose turn",
-    "page": "sb_ui_page",
-    "width": "4",
-    "height": "1",
-    "order": 2,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "sb_g_rel",
-    "type": "ui-group",
-    "name": "Connection",
-    "page": "sb_ui_page",
-    "width": "4",
-    "height": "1",
-    "order": 3,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "sb_g_hist",
-    "type": "ui-group",
-    "name": "Last 24 hours",
-    "page": "sb_ui_page",
-    "width": "12",
-    "height": "1",
-    "order": 4,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "sb_in_gas",
-    "type": "mqtt in",
-    "z": "sb_tab",
-    "name": "bin readings",
-    "topic": "smartbin/group7/gas",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "sb_broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 100,
-    "wires": [
-      [
-        "sb_fn_gas",
-        "sb_fn_alerts"
-      ]
-    ]
-  },
-  {
-    "id": "sb_fn_gas",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Bin readings",
-    "func": "// Readings from the bin (smartbin/group7/gas), sent every 10 s.\n// Feeds the gauges, charts, reliability counters and the CSV log.\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst now = Date.now();\nconst ratio = d.baseline_v > 0 ? d.gas_v / d.baseline_v : 0;\n\n// 72-hour test: a jump in seq = lost messages, uptime going down = the board rebooted\nconst st = flow.get('stats') || { received: 0, missed: 0, reboots: 0, lastSeq: null, lastUptime: null };\nst.received++;\nif (st.lastUptime !== null && d.uptime_s < st.lastUptime) st.reboots++;\nelse if (st.lastSeq !== null && d.seq > st.lastSeq + 1) st.missed += d.seq - st.lastSeq - 1;\nst.lastSeq = d.seq;\nst.lastUptime = d.uptime_s;\nflow.set('stats', st);\n\nconst fill = d.fill_pct;\nconst hasFill = typeof fill === 'number' && fill >= 0;\nconst time = new Date(now).toLocaleTimeString();\n\nreturn [\n    { payload: Number(ratio.toFixed(2)) },\n    { payload: hasFill ? fill : 0 },\n    { payload: d.level + ' (' + ratio.toFixed(2) + 'x normal)' },\n    { payload: [{ x: now, y: d.gas_v, series: 'Gas (V)' }, { x: now, y: d.baseline_v, series: 'Normal (V)' }] },\n    hasFill ? { payload: [{ x: now, y: fill, series: 'Fill %' }] } : null,\n    { payload: st.received + ' received, ' + st.missed + ' missed, ' + st.reboots + ' reboots | RSSI ' + d.rssi + ' dBm | last ' + time },\n    {\n        csvFile: 'readings.csv',\n        csvHeader: ['time', 'gas_v', 'baseline_v', 'ratio', 'level', 'dist_mm', 'fill_pct', 'seq', 'uptime_s', 'rssi'],\n        csvRow: [new Date(now).toISOString(), d.gas_v, d.baseline_v, ratio.toFixed(3), d.level,\n                 d.dist_mm, d.fill_pct, d.seq, d.uptime_s, d.rssi]\n    }\n];\n",
-    "outputs": 7,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "info": "",
-    "x": 380,
-    "y": 100,
-    "wires": [
-      [
-        "sb_w_smell"
-      ],
-      [
-        "sb_w_fill"
-      ],
-      [
-        "sb_w_level"
-      ],
-      [
-        "sb_w_gaschart"
-      ],
-      [
-        "sb_w_fillchart"
-      ],
-      [
-        "sb_w_rel"
-      ],
-      [
-        "sb_fn_save"
-      ]
-    ]
-  },
-  {
-    "id": "sb_w_smell",
-    "type": "ui-gauge",
-    "z": "sb_tab",
-    "name": "Smell",
-    "group": "sb_g_now",
-    "order": 2,
-    "width": "2",
-    "height": "3",
-    "gtype": "gauge-half",
-    "gstyle": "rounded",
-    "title": "Smell",
-    "units": "x normal",
-    "icon": "",
-    "prefix": "",
-    "suffix": "",
-    "segments": [
-      {
-        "from": "0.8",
-        "color": "#5cd65c"
-      },
-      {
-        "from": "1.15",
-        "color": "#ffc800"
-      },
-      {
-        "from": "1.3",
-        "color": "#ea5353"
-      }
-    ],
-    "min": 0.8,
-    "max": 2,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
-    "styleRounded": true,
-    "styleGlow": false,
-    "className": "",
-    "x": 640,
-    "y": 40,
-    "wires": []
-  },
-  {
-    "id": "sb_w_fill",
-    "type": "ui-gauge",
-    "z": "sb_tab",
-    "name": "Fill",
-    "group": "sb_g_now",
-    "order": 3,
-    "width": "2",
-    "height": "3",
-    "gtype": "gauge-half",
-    "gstyle": "rounded",
-    "title": "Fill",
-    "units": "%",
-    "icon": "",
-    "prefix": "",
-    "suffix": "",
-    "segments": [
-      {
-        "from": "0",
-        "color": "#5cd65c"
-      },
-      {
-        "from": "70",
-        "color": "#ffc800"
-      },
-      {
-        "from": "90",
-        "color": "#ea5353"
-      }
-    ],
-    "min": 0,
-    "max": 100,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
-    "styleRounded": true,
-    "styleGlow": false,
-    "className": "",
-    "x": 640,
-    "y": 80,
-    "wires": []
-  },
-  {
-    "id": "sb_w_level",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_now",
-    "order": 4,
-    "width": "0",
-    "height": "0",
-    "name": "Odor",
-    "label": "Odor",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "x": 640,
-    "y": 120,
-    "wires": []
-  },
-  {
-    "id": "sb_w_gaschart",
-    "type": "ui-chart",
-    "z": "sb_tab",
-    "group": "sb_g_hist",
-    "name": "Gas sensor",
-    "label": "Gas sensor",
-    "order": 1,
-    "chartType": "line",
-    "category": "series",
-    "categoryType": "property",
-    "xAxisLabel": "",
-    "xAxisProperty": "x",
-    "xAxisPropertyType": "property",
-    "xAxisType": "time",
-    "xAxisFormat": "",
-    "xAxisFormatType": "auto",
-    "yAxisLabel": "V",
-    "yAxisProperty": "y",
-    "yAxisPropertyType": "property",
-    "ymin": "",
-    "ymax": "",
-    "bins": 10,
-    "action": "append",
-    "stackSeries": false,
-    "pointShape": "false",
-    "pointRadius": 2,
-    "showLegend": true,
-    "removeOlder": "24",
-    "removeOlderUnit": "3600",
-    "removeOlderPoints": "",
-    "colors": [
-      "#0095ff",
-      "#ff7f0e",
-      "#2ca02c",
-      "#d62728",
-      "#9467bd",
-      "#8c564b",
-      "#e377c2",
-      "#7f7f7f",
-      "#bcbd22"
-    ],
-    "textColor": [
-      "#666666"
-    ],
-    "textColorDefault": true,
-    "gridColor": [
-      "#e5e5e5"
-    ],
-    "gridColorDefault": true,
-    "width": "6",
-    "height": "6",
-    "className": "",
-    "interpolation": "linear",
-    "x": 650,
-    "y": 160,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "sb_w_fillchart",
-    "type": "ui-chart",
-    "z": "sb_tab",
-    "group": "sb_g_hist",
-    "name": "Fill level",
-    "label": "Fill level",
-    "order": 2,
-    "chartType": "line",
-    "category": "series",
-    "categoryType": "property",
-    "xAxisLabel": "",
-    "xAxisProperty": "x",
-    "xAxisPropertyType": "property",
-    "xAxisType": "time",
-    "xAxisFormat": "",
-    "xAxisFormatType": "auto",
-    "yAxisLabel": "%",
-    "yAxisProperty": "y",
-    "yAxisPropertyType": "property",
-    "ymin": "",
-    "ymax": "",
-    "bins": 10,
-    "action": "append",
-    "stackSeries": false,
-    "pointShape": "false",
-    "pointRadius": 2,
-    "showLegend": true,
-    "removeOlder": "24",
-    "removeOlderUnit": "3600",
-    "removeOlderPoints": "",
-    "colors": [
-      "#0095ff",
-      "#ff7f0e",
-      "#2ca02c",
-      "#d62728",
-      "#9467bd",
-      "#8c564b",
-      "#e377c2",
-      "#7f7f7f",
-      "#bcbd22"
-    ],
-    "textColor": [
-      "#666666"
-    ],
-    "textColorDefault": true,
-    "gridColor": [
-      "#e5e5e5"
-    ],
-    "gridColorDefault": true,
-    "width": "6",
-    "height": "6",
-    "className": "",
-    "interpolation": "linear",
-    "x": 650,
-    "y": 200,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "sb_w_rel",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_rel",
-    "order": 2,
-    "width": "0",
-    "height": "0",
-    "name": "Messages",
-    "label": "Messages",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "x": 640,
-    "y": 240,
-    "wires": []
-  },
-  {
-    "id": "sb_fn_alerts",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Full / smelly -> email",
-    "func": "// Emails the roommate whose turn it is when the bin is full or smells bad.\n// Emails live in the ROOMMATES variable on this flow tab (double-click the tab).\nconst FULL_PCT = 90;          // same as FULL_PCT in main.cpp\nconst FULL_RESET_PCT = 50;    // must drop below this before another \"full\" email\nconst FULL_CONFIRM_MSGS = 3;  // 3 readings in a row (~30 s), so an open lid doesn't trigger it\nconst SMELL_COOLDOWN_MS = 2 * 60 * 60 * 1000;   // at most one smell email every 2 hours\n\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst people = env.get('ROOMMATES') || {};\nconst turn = flow.get('turn') || Object.keys(people)[0];\nconst st = context.get('st') || { fullCount: 0, fullSent: false, smellSent: 0 };\nconst now = Date.now();\nconst mails = [];\n\nfunction mail(subject, body) {\n    const to = people[turn];\n    if (!to) { node.warn('No email for \"' + turn + '\" in ROOMMATES, not sending: ' + subject); return; }\n    mails.push({ to: to, topic: subject, payload: body });\n    node.status({ fill: 'blue', shape: 'dot', text: 'emailed ' + turn + ': ' + subject });\n}\n\nif (d.fill_pct >= FULL_PCT) st.fullCount++;\nelse st.fullCount = 0;\nif (d.fill_pct >= 0 && d.fill_pct < FULL_RESET_PCT) st.fullSent = false;\n\nif (!st.fullSent && (st.fullCount >= FULL_CONFIRM_MSGS || msg.test)) {\n    st.fullSent = true;\n    mail('Smart Bin: the trash is full, your turn ' + turn,\n         'Hi ' + turn + ',\\n\\nThe bin is ' + d.fill_pct + '% full and it is your turn to take it out.\\n' +\n         'Tap your card on the bin before you empty it so it counts.\\n\\n- Smart Bin');\n}\n\nif (d.level === 'ALERT' && now - st.smellSent > SMELL_COOLDOWN_MS) {\n    st.smellSent = now;\n    mail('Smart Bin: the trash smells bad',\n         'Hi ' + turn + ',\\n\\nThe bin smells ' + (d.gas_v / d.baseline_v).toFixed(2) + 'x worse than normal ' +\n         '(fill ' + d.fill_pct + '%). It is your turn to take it out.\\n\\n- Smart Bin');\n}\n\ncontext.set('st', st);\nreturn [mails];\n",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "info": "",
-    "x": 410,
-    "y": 300,
-    "wires": [
-      [
-        "sb_email",
-        "sb_debug_mail"
-      ]
-    ]
-  },
-  {
-    "id": "sb_email",
-    "type": "e-mail",
-    "z": "sb_tab",
-    "server": "smtp.gmail.com",
-    "port": "465",
-    "authtype": "BASIC",
-    "saslformat": true,
-    "token": "oauth2Response.access_token",
-    "secure": true,
-    "tls": true,
-    "name": "",
-    "dname": "Send email (Gmail)",
-    "x": 680,
-    "y": 300,
-    "wires": []
-  },
-  {
-    "id": "sb_debug_mail",
-    "type": "debug",
-    "z": "sb_tab",
-    "name": "emails sent",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "true",
-    "targetType": "full",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 670,
-    "y": 340,
-    "wires": []
-  },
-  {
-    "id": "sb_in_chore",
-    "type": "mqtt in",
-    "z": "sb_tab",
-    "name": "chores",
-    "topic": "smartbin/group7/chore",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "sb_broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 130,
-    "y": 420,
-    "wires": [
-      [
-        "sb_fn_chores"
-      ]
-    ]
-  },
-  {
-    "id": "sb_fn_chores",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Chore log + whose turn",
-    "func": "// Chore log and \"whose turn\" (smartbin/group7/chore).\n// The bin sends confirmed:true when the fill level really dropped (\"emptied\"), or when\n// Button 2 was pressed (\"manual\", shown as not verified in the log),\n// so a roommate can't claim a chore they didn't do (STRIDE: repudiation).\n// Next turn = whoever has done the fewest verified chores; ties go in ROOMMATES order\n// starting after the last person who did it.\nconst people = Object.keys(env.get('ROOMMATES') || {});\nlet st = flow.get('chores') || { counts: {}, last: null, log: [] };\nconst REASON = {\n    emptied: 'Verified',\n    not_full: 'Not counted: bin was not full in the last 30 min',\n    timeout: 'Not counted: bin was not emptied within 10 min',\n    no_reading: 'Not counted: no fill reading',\n    manual: 'Counted by button (fill not checked)'\n};\n\nfunction apply(c, whenMs) {\n    const ok = c.confirmed === true || c.confirmed === 'true';\n    st.log.unshift({\n        when: new Date(whenMs).toLocaleString(),\n        name: c.name,\n        fill: c.fill_before + '% -> ' + c.fill_after + '%',\n        result: REASON[c.reason] || (ok ? 'Verified' : 'Not counted')\n    });\n    st.log = st.log.slice(0, 50);\n    if (ok) {\n        st.counts[c.name] = (st.counts[c.name] || 0) + 1;\n        st.last = c.name;\n    }\n}\n\nfunction nextTurn() {\n    if (!people.length) return '?';\n    const start = st.last ? people.indexOf(st.last) + 1 : 0;\n    let best = null;\n    for (let i = 0; i < people.length; i++) {\n        const p = people[(start + i) % people.length];\n        if (best === null || (st.counts[p] || 0) < (st.counts[best] || 0)) best = p;\n    }\n    return best;\n}\n\nlet csv = null;\nif (msg.topic === 'restore') {\n    // Rebuild everything from chores.csv after Node-RED restarts\n    st = { counts: {}, last: null, log: [] };\n    for (const r of msg.rows) apply(r, Date.parse(r.time));\n} else {\n    const c = msg.payload;\n    if (typeof c !== 'object' || c === null || !c.name) return null;\n    apply(c, Date.now());\n    if (msg.topic !== 'test') csv = {   // the TEST button doesn't go into chores.csv\n        csvFile: 'chores.csv',\n        csvHeader: ['time', 'name', 'uid', 'fill_before', 'fill_after', 'confirmed', 'reason', 'took_s'],\n        csvRow: [new Date().toISOString(), c.name, c.uid, c.fill_before, c.fill_after, c.confirmed, c.reason, c.took_s]\n    };\n}\n\nconst turn = nextTurn();\nflow.set('chores', st);\nflow.set('turn', turn);\nconst counts = people.map(p => p + ': ' + (st.counts[p] || 0)).join('   ');\n\nreturn [{ payload: turn }, { payload: counts }, { payload: st.log }, csv];\n",
-    "outputs": 4,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "info": "",
-    "x": 400,
-    "y": 420,
-    "wires": [
-      [
-        "sb_w_turn"
-      ],
-      [
-        "sb_w_counts"
-      ],
-      [
-        "sb_w_table"
-      ],
-      [
-        "sb_fn_save"
-      ]
-    ]
-  },
-  {
-    "id": "sb_w_turn",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_chores",
-    "order": 1,
-    "width": "0",
-    "height": "0",
-    "name": "Next turn",
-    "label": "Next turn",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "x": 650,
-    "y": 380,
-    "wires": []
-  },
-  {
-    "id": "sb_w_counts",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_chores",
-    "order": 2,
-    "width": "0",
-    "height": "0",
-    "name": "Done",
-    "label": "Done",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "x": 640,
-    "y": 420,
-    "wires": []
-  },
-  {
-    "id": "sb_w_table",
-    "type": "ui-table",
-    "z": "sb_tab",
-    "group": "sb_g_chores",
-    "name": "Chore log",
-    "label": "Chore log",
-    "order": 4,
-    "width": 0,
-    "height": 0,
-    "maxrows": "8",
-    "passthru": false,
-    "autocols": false,
-    "showSearch": false,
-    "deselect": true,
-    "selectionType": "none",
-    "columns": [
-      {
-        "title": "When",
-        "key": "when",
-        "keyType": "key",
-        "type": "text",
-        "width": "",
-        "align": "start"
-      },
-      {
-        "title": "Who",
-        "key": "name",
-        "keyType": "key",
-        "type": "text",
-        "width": "",
-        "align": "start"
-      },
-      {
+    {
+        "id": "sb_in_gas",
+        "type": "mqtt in",
+        "z": "sb_tab",
+        "name": "bin readings",
+        "topic": "smartbin/group7/gas",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "sb_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 100,
+        "wires": [
+            [
+                "sb_fn_gas",
+                "sb_fn_alerts"
+            ]
+        ]
+    },
+    {
+        "id": "sb_fn_gas",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Bin readings",
+        "func": "// Readings from the bin (smartbin/group7/gas), sent every 10 s.\n// Feeds the gauges, charts, reliability counters and the CSV log.\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst now = Date.now();\nconst ratio = d.baseline_v > 0 ? d.gas_v / d.baseline_v : 0;\n\n// 72-hour test: a jump in seq = lost messages, uptime going down = the board rebooted\nconst st = flow.get('stats') || { received: 0, missed: 0, reboots: 0, lastSeq: null, lastUptime: null };\nst.received++;\nif (st.lastUptime !== null && d.uptime_s < st.lastUptime) st.reboots++;\nelse if (st.lastSeq !== null && d.seq > st.lastSeq + 1) st.missed += d.seq - st.lastSeq - 1;\nst.lastSeq = d.seq;\nst.lastUptime = d.uptime_s;\nflow.set('stats', st);\n\nconst fill = d.fill_pct;\nconst hasFill = typeof fill === 'number' && fill >= 0;\nconst time = new Date(now).toLocaleTimeString();\n\nreturn [\n    { payload: Number(ratio.toFixed(2)) },\n    { payload: hasFill ? fill : 0 },\n    { payload: d.level + ' (' + ratio.toFixed(2) + 'x normal)' },\n    { payload: [{ x: now, y: d.gas_v, series: 'Gas (V)' }, { x: now, y: d.baseline_v, series: 'Normal (V)' }] },\n    hasFill ? { payload: [{ x: now, y: fill, series: 'Fill %' }] } : null,\n    { payload: st.received + ' received, ' + st.missed + ' missed, ' + st.reboots + ' reboots | RSSI ' + d.rssi + ' dBm | last ' + time },\n    {\n        csvFile: 'readings.csv',\n        csvHeader: ['time', 'gas_v', 'baseline_v', 'ratio', 'level', 'dist_mm', 'fill_pct', 'seq', 'uptime_s', 'rssi'],\n        csvRow: [new Date(now).toISOString(), d.gas_v, d.baseline_v, ratio.toFixed(3), d.level,\n                 d.dist_mm, d.fill_pct, d.seq, d.uptime_s, d.rssi]\n    }\n];\n",
+        "outputs": 7,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 100,
+        "wires": [
+            [
+                "sb_w_smell"
+            ],
+            [
+                "sb_w_fill"
+            ],
+            [
+                "sb_w_level"
+            ],
+            [
+                "sb_w_gaschart"
+            ],
+            [
+                "sb_w_fillchart"
+            ],
+            [
+                "sb_w_rel"
+            ],
+            [
+                "sb_fn_save"
+            ]
+        ]
+    },
+    {
+        "id": "sb_w_smell",
+        "type": "ui-gauge",
+        "z": "sb_tab",
+        "name": "Smell",
+        "group": "sb_g_now",
+        "order": 2,
+        "width": "2",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "rounded",
+        "title": "Smell",
+        "units": "x normal",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0.8",
+                "color": "#5cd65c"
+            },
+            {
+                "from": "1.15",
+                "color": "#ffc800"
+            },
+            {
+                "from": "1.3",
+                "color": "#ea5353"
+            }
+        ],
+        "min": 0.8,
+        "max": 2,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 640,
+        "y": 40,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "sb_w_fill",
+        "type": "ui-gauge",
+        "z": "sb_tab",
+        "name": "Fill",
+        "group": "sb_g_now",
+        "order": 3,
+        "width": "2",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "rounded",
         "title": "Fill",
-        "key": "fill",
-        "keyType": "key",
-        "type": "text",
-        "width": "",
-        "align": "start"
-      },
-      {
-        "title": "Result",
-        "key": "result",
-        "keyType": "key",
-        "type": "text",
-        "width": "",
-        "align": "start"
-      }
-    ],
-    "mobileBreakpoint": "sm",
-    "mobileBreakpointType": "defaults",
-    "action": "replace",
-    "x": 640,
-    "y": 460,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "sb_in_rfid",
-    "type": "mqtt in",
-    "z": "sb_tab",
-    "name": "card taps",
-    "topic": "smartbin/group7/rfid",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "sb_broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 130,
-    "y": 520,
-    "wires": [
-      [
-        "sb_fn_rfid"
-      ]
-    ]
-  },
-  {
-    "id": "sb_fn_rfid",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Card tap",
-    "func": "// Every card tap (smartbin/group7/rfid): show it and log it.\nconst c = msg.payload;\nif (typeof c !== 'object' || c === null) return null;\nconst who = c.allowed ? c.name : 'Unknown card ' + c.uid;\nreturn [\n    { payload: who + (c.allowed ? '' : ' (denied)') + ' at ' + new Date().toLocaleTimeString() },\n    {\n        csvFile: 'events.csv',\n        csvHeader: ['time', 'event', 'detail'],\n        csvRow: [new Date().toISOString(), c.allowed ? 'scan' : 'scan_denied', c.uid + ' ' + (c.name || '') + ' fill=' + c.fill_pct]\n    }\n];\n",
-    "outputs": 2,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "info": "",
-    "x": 370,
-    "y": 520,
-    "wires": [
-      [
-        "sb_w_scan"
-      ],
-      [
-        "sb_fn_save"
-      ]
-    ]
-  },
-  {
-    "id": "sb_w_scan",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_chores",
-    "order": 3,
-    "width": "0",
-    "height": "0",
-    "name": "Last tap",
-    "label": "Last tap",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "x": 640,
-    "y": 520,
-    "wires": []
-  },
-  {
-    "id": "sb_in_status",
-    "type": "mqtt in",
-    "z": "sb_tab",
-    "name": "online/offline",
-    "topic": "smartbin/group7/status",
-    "qos": "1",
-    "datatype": "utf8",
-    "broker": "sb_broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 580,
-    "wires": [
-      [
-        "sb_fn_status"
-      ]
-    ]
-  },
-  {
-    "id": "sb_fn_status",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Online / offline",
-    "func": "// online / offline (offline is the MQTT last will, sent by EMQX if the bin drops off)\nconst s = String(msg.payload);\nreturn [\n    { payload: s === 'online' ? 'Online' : 'OFFLINE since ' + new Date().toLocaleTimeString() },\n    { csvFile: 'events.csv', csvHeader: ['time', 'event', 'detail'], csvRow: [new Date().toISOString(), 'status', s] }\n];\n",
-    "outputs": 2,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "info": "",
-    "x": 380,
-    "y": 580,
-    "wires": [
-      [
-        "sb_w_status"
-      ],
-      [
-        "sb_fn_save"
-      ]
-    ]
-  },
-  {
-    "id": "sb_w_status",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_rel",
-    "order": 1,
-    "width": "0",
-    "height": "0",
-    "name": "Bin",
-    "label": "Bin",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "x": 640,
-    "y": 580,
-    "wires": []
-  },
-  {
-    "id": "sb_in_info",
-    "type": "mqtt in",
-    "z": "sb_tab",
-    "name": "boot / reconnect info",
-    "topic": "smartbin/group7/info",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "sb_broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 150,
-    "y": 640,
-    "wires": [
-      [
-        "sb_fn_info"
-      ]
-    ]
-  },
-  {
-    "id": "sb_fn_info",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Boot / reconnect log",
-    "func": "// Device diagnostics (smartbin/group7/info), sent by the bin on every MQTT connect:\n// \"boot\" = it just started (reset says why: power_on, brownout, task_watchdog, crash...)\n// \"reconnect\" = it was cut off for outage_s seconds and came back on its own.\n// Logged to events.csv so the 72-hour report can explain every gap.\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst text = d.event === 'boot'\n    ? 'Booted (' + d.reset + ') at ' + new Date().toLocaleString()\n    : 'Reconnected after ' + d.outage_s + ' s at ' + new Date().toLocaleString();\nnode.status({ fill: d.event === 'boot' ? 'yellow' : 'blue', shape: 'dot', text: text });\nreturn [\n    { payload: text + ' | Wi-Fi drops ' + d.wifi_drops + ', MQTT drops ' + d.mqtt_drops },\n    {\n        csvFile: 'events.csv',\n        csvHeader: ['time', 'event', 'detail'],\n        csvRow: [new Date().toISOString(), d.event,\n                 'reset=' + d.reset + ' outage_s=' + d.outage_s + ' wifi_drops=' + d.wifi_drops +\n                 ' mqtt_drops=' + d.mqtt_drops + ' seq=' + d.seq + ' uptime_s=' + d.uptime_s +\n                 ' rssi=' + d.rssi + ' heap=' + d.heap]\n    }\n];\n",
-    "outputs": 2,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "info": "",
-    "x": 390,
-    "y": 640,
-    "wires": [
-      [
-        "sb_w_info"
-      ],
-      [
-        "sb_fn_save"
-      ]
-    ]
-  },
-  {
-    "id": "sb_w_info",
-    "type": "ui-text",
-    "z": "sb_tab",
-    "group": "sb_g_rel",
-    "order": 3,
-    "width": "0",
-    "height": "0",
-    "name": "Last restart / reconnect",
-    "label": "Last event",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": true,
-    "className": "",
-    "x": 660,
-    "y": 640,
-    "wires": []
-  },
-  {
-    "id": "sb_fn_save",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Save to CSV",
-    "func": "// Appends one row to a CSV file in <your home folder>/smartbin-data/\n// (for example C:\\Users\\<you>\\smartbin-data\\readings.csv). Opens fine in Excel.\nconst dir = path.join(os.homedir(), 'smartbin-data');\nconst file = path.join(dir, msg.csvFile);\nconst esc = v => {\n    const s = (v === undefined || v === null) ? '' : String(v);\n    return /[\",\\n]/.test(s) ? '\"' + s.replace(/\"/g, '\"\"') + '\"' : s;\n};\ntry {\n    fs.mkdirSync(dir, { recursive: true });\n    if (!fs.existsSync(file)) fs.appendFileSync(file, msg.csvHeader.join(',') + '\\n');\n    fs.appendFileSync(file, msg.csvRow.map(esc).join(',') + '\\n');\n    node.status({ fill: 'green', shape: 'dot', text: msg.csvFile + ' ' + new Date().toLocaleTimeString() });\n} catch (e) {\n    node.error('Could not write ' + file + ': ' + e.message, msg);\n}\nreturn null;\n",
-    "outputs": 0,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [
-      {
-        "var": "fs",
-        "module": "fs"
-      },
-      {
-        "var": "path",
-        "module": "path"
-      },
-      {
-        "var": "os",
-        "module": "os"
-      }
-    ],
-    "info": "",
-    "x": 900,
-    "y": 420,
-    "wires": []
-  },
-  {
-    "id": "sb_inj_load",
-    "type": "inject",
-    "z": "sb_tab",
-    "name": "on start",
-    "props": [],
-    "repeat": "",
-    "crontab": "",
-    "once": true,
-    "onceDelay": "3",
-    "topic": "",
-    "x": 140,
-    "y": 660,
-    "wires": [
-      [
-        "sb_fn_load"
-      ]
-    ]
-  },
-  {
-    "id": "sb_fn_load",
-    "type": "function",
-    "z": "sb_tab",
-    "name": "Load last 24 h from CSV",
-    "func": "// Runs once when Node-RED starts or you Deploy: puts the last 24 h from the CSV\n// files back on the charts and rebuilds the chore log / whose turn.\nconst dir = path.join(os.homedir(), 'smartbin-data');\n\nfunction readCsv(name) {\n    const file = path.join(dir, name);\n    if (!fs.existsSync(file)) return [];\n    const lines = fs.readFileSync(file, 'utf8').split(/\\r?\\n/).filter(l => l.trim());\n    if (lines.length < 2) return [];\n    const head = lines[0].split(',');\n    return lines.slice(1).map(l => {\n        const v = l.split(',');\n        const o = {};\n        head.forEach((h, i) => o[h] = v[i]);\n        return o;\n    });\n}\n\nconst since = Date.now() - 24 * 60 * 60 * 1000;\nconst gas = [], fill = [];\nfor (const r of readCsv('readings.csv')) {\n    const t = Date.parse(r.time);\n    if (!(t >= since)) continue;\n    gas.push({ x: t, y: Number(r.gas_v), series: 'Gas (V)' });\n    gas.push({ x: t, y: Number(r.baseline_v), series: 'Normal (V)' });\n    if (Number(r.fill_pct) >= 0) fill.push({ x: t, y: Number(r.fill_pct), series: 'Fill %' });\n}\nconst chores = readCsv('chores.csv');\nnode.status({ text: gas.length / 2 + ' readings, ' + chores.length + ' chores loaded' });\n\n// payload [] clears a chart first, so a re-deploy doesn't draw everything twice\nreturn [\n    [{ payload: [] }, { payload: gas }],\n    [{ payload: [] }, { payload: fill }],\n    { topic: 'restore', rows: chores }\n];\n",
-    "outputs": 3,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [
-      {
-        "var": "fs",
-        "module": "fs"
-      },
-      {
-        "var": "path",
-        "module": "path"
-      },
-      {
-        "var": "os",
-        "module": "os"
-      }
-    ],
-    "info": "",
-    "x": 370,
-    "y": 660,
-    "wires": [
-      [
-        "sb_w_gaschart"
-      ],
-      [
-        "sb_w_fillchart"
-      ],
-      [
-        "sb_fn_chores"
-      ]
-    ]
-  },
-  {
-    "id": "sb_inj_test_full",
-    "type": "inject",
-    "z": "sb_tab",
-    "name": "TEST: bin full email",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "test",
-        "v": "true",
-        "vt": "bool"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "{\"gas_v\": 0.5, \"baseline_v\": 0.45, \"level\": \"OK\", \"dist_mm\": 60, \"fill_pct\": 95, \"seq\": 0, \"uptime_s\": 0, \"rssi\": -55}",
-    "payloadType": "json",
-    "x": 160,
-    "y": 300,
-    "wires": [
-      [
-        "sb_fn_alerts"
-      ]
-    ]
-  },
-  {
-    "id": "sb_inj_test_chore",
-    "type": "inject",
-    "z": "sb_tab",
-    "name": "TEST: Navid emptied bin",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "test",
-    "payload": "{\"uid\": \"TEST\", \"name\": \"Navid\", \"fill_before\": 92, \"fill_after\": 4, \"confirmed\": true, \"reason\": \"emptied\", \"took_s\": 45, \"uptime_s\": 0}",
-    "payloadType": "json",
-    "x": 170,
-    "y": 460,
-    "wires": [
-      [
-        "sb_fn_chores"
-      ]
-    ]
-  }
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c"
+            },
+            {
+                "from": "70",
+                "color": "#ffc800"
+            },
+            {
+                "from": "90",
+                "color": "#ea5353"
+            }
+        ],
+        "min": 0,
+        "max": 100,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 640,
+        "y": 80,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "sb_w_level",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_now",
+        "order": 4,
+        "width": "0",
+        "height": "0",
+        "name": "Odor",
+        "label": "Odor",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "x": 640,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "sb_w_gaschart",
+        "type": "ui-chart",
+        "z": "sb_tab",
+        "group": "sb_g_hist",
+        "name": "Gas sensor",
+        "label": "Gas sensor",
+        "order": 1,
+        "chartType": "line",
+        "category": "series",
+        "categoryType": "property",
+        "xAxisLabel": "",
+        "xAxisProperty": "x",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "yAxisLabel": "V",
+        "yAxisProperty": "y",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 2,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#9467bd",
+            "#8c564b",
+            "#e377c2",
+            "#7f7f7f",
+            "#bcbd22"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "6",
+        "className": "",
+        "interpolation": "linear",
+        "x": 650,
+        "y": 160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "sb_w_fillchart",
+        "type": "ui-chart",
+        "z": "sb_tab",
+        "group": "sb_g_hist",
+        "name": "Fill level",
+        "label": "Fill level",
+        "order": 2,
+        "chartType": "line",
+        "category": "series",
+        "categoryType": "property",
+        "xAxisLabel": "",
+        "xAxisProperty": "x",
+        "xAxisPropertyType": "property",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "yAxisLabel": "%",
+        "yAxisProperty": "y",
+        "yAxisPropertyType": "property",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 2,
+        "showLegend": true,
+        "removeOlder": "24",
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#9467bd",
+            "#8c564b",
+            "#e377c2",
+            "#7f7f7f",
+            "#bcbd22"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": "6",
+        "height": "6",
+        "className": "",
+        "interpolation": "linear",
+        "x": 650,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "sb_w_rel",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_rel",
+        "order": 2,
+        "width": "0",
+        "height": "0",
+        "name": "Messages",
+        "label": "Messages",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "x": 640,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "sb_fn_alerts",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Full / smelly -> email",
+        "func": "// Emails the roommate whose turn it is when the bin is full or smells bad.\n// Emails live in the ROOMMATES variable on this flow tab (double-click the tab).\nconst FULL_PCT = 90;          // same as FULL_PCT in main.cpp\nconst FULL_RESET_PCT = 50;    // must drop below this before another \"full\" email\nconst FULL_CONFIRM_MSGS = 3;  // 3 readings in a row (~30 s), so an open lid doesn't trigger it\nconst SMELL_COOLDOWN_MS = 2 * 60 * 60 * 1000;   // at most one smell email every 2 hours\n\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst people = env.get('ROOMMATES') || {};\nconst turn = flow.get('turn') || Object.keys(people)[0];\nconst st = context.get('st') || { fullCount: 0, fullSent: false, smellSent: 0 };\nconst now = Date.now();\nconst mails = [];\n\nfunction mail(subject, body) {\n    const to = people[turn];\n    if (!to) { node.warn('No email for \"' + turn + '\" in ROOMMATES, not sending: ' + subject); return; }\n    mails.push({ to: to, topic: subject, payload: body });\n    node.status({ fill: 'blue', shape: 'dot', text: 'emailed ' + turn + ': ' + subject });\n}\n\nif (d.fill_pct >= FULL_PCT) st.fullCount++;\nelse st.fullCount = 0;\nif (d.fill_pct >= 0 && d.fill_pct < FULL_RESET_PCT) st.fullSent = false;\n\nif (!st.fullSent && (st.fullCount >= FULL_CONFIRM_MSGS || msg.test)) {\n    st.fullSent = true;\n    mail('Smart Bin: the trash is full, your turn ' + turn,\n         'Hi ' + turn + ',\\n\\nThe bin is ' + d.fill_pct + '% full and it is your turn to take it out.\\n' +\n         'Tap your card on the bin before you empty it so it counts.\\n\\n- Smart Bin');\n}\n\nif (d.level === 'ALERT' && now - st.smellSent > SMELL_COOLDOWN_MS) {\n    st.smellSent = now;\n    mail('Smart Bin: the trash smells bad',\n         'Hi ' + turn + ',\\n\\nThe bin smells ' + (d.gas_v / d.baseline_v).toFixed(2) + 'x worse than normal ' +\n         '(fill ' + d.fill_pct + '%). It is your turn to take it out.\\n\\n- Smart Bin');\n}\n\ncontext.set('st', st);\nreturn [mails];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 300,
+        "wires": [
+            [
+                "sb_email",
+                "sb_debug_mail"
+            ]
+        ]
+    },
+    {
+        "id": "sb_email",
+        "type": "e-mail",
+        "z": "sb_tab",
+        "server": "smtp.gmail.com",
+        "port": "465",
+        "authtype": "BASIC",
+        "saslformat": true,
+        "token": "oauth2Response.access_token",
+        "secure": true,
+        "tls": true,
+        "name": "",
+        "dname": "Send email (Gmail)",
+        "x": 680,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "sb_debug_mail",
+        "type": "debug",
+        "z": "sb_tab",
+        "name": "emails sent",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 670,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "sb_in_chore",
+        "type": "mqtt in",
+        "z": "sb_tab",
+        "name": "chores",
+        "topic": "smartbin/group7/chore",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "sb_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 420,
+        "wires": [
+            [
+                "sb_fn_chores"
+            ]
+        ]
+    },
+    {
+        "id": "sb_fn_chores",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Chore log + whose turn",
+        "func": "// Chore log and \"whose turn\" (smartbin/group7/chore).\n// The bin only sends confirmed:true when the fill level really dropped after the tap,\n// so a roommate can't claim a chore they didn't do (STRIDE: repudiation).\n// Next turn = whoever has done the fewest verified chores; ties go in ROOMMATES order\n// starting after the last person who did it.\nconst people = Object.keys(env.get('ROOMMATES') || {});\nlet st = flow.get('chores') || { counts: {}, last: null, log: [] };\nconst REASON = {\n    emptied: 'Verified',\n    not_full: 'Not counted: bin was not full in the last 30 min',\n    timeout: 'Not counted: bin was not emptied within 10 min',\n    no_reading: 'Not counted: no fill reading',\n    manual: 'Counted by button (fill not checked)'\n};\n\nfunction apply(c, whenMs) {\n    const ok = c.confirmed === true || c.confirmed === 'true';\n    st.log.unshift({\n        when: new Date(whenMs).toLocaleString(),\n        name: c.name,\n        fill: c.fill_before + '% -> ' + c.fill_after + '%',\n        result: REASON[c.reason] || (ok ? 'Verified' : 'Not counted')\n    });\n    st.log = st.log.slice(0, 50);\n    if (ok) {\n        st.counts[c.name] = (st.counts[c.name] || 0) + 1;\n        st.last = c.name;\n    }\n}\n\nfunction nextTurn() {\n    if (!people.length) return '?';\n    const start = st.last ? people.indexOf(st.last) + 1 : 0;\n    let best = null;\n    for (let i = 0; i < people.length; i++) {\n        const p = people[(start + i) % people.length];\n        if (best === null || (st.counts[p] || 0) < (st.counts[best] || 0)) best = p;\n    }\n    return best;\n}\n\nlet csv = null;\nif (msg.topic === 'restore') {\n    // Rebuild everything from chores.csv after Node-RED restarts\n    st = { counts: {}, last: null, log: [] };\n    for (const r of msg.rows) apply(r, Date.parse(r.time));\n} else {\n    const c = msg.payload;\n    if (typeof c !== 'object' || c === null || !c.name) return null;\n    apply(c, Date.now());\n    if (msg.topic !== 'test') csv = {   // the TEST button doesn't go into chores.csv\n        csvFile: 'chores.csv',\n        csvHeader: ['time', 'name', 'uid', 'fill_before', 'fill_after', 'confirmed', 'reason', 'took_s'],\n        csvRow: [new Date().toISOString(), c.name, c.uid, c.fill_before, c.fill_after, c.confirmed, c.reason, c.took_s]\n    };\n}\n\nconst turn = nextTurn();\nflow.set('chores', st);\nflow.set('turn', turn);\nconst counts = people.map(p => p + ': ' + (st.counts[p] || 0)).join('   ');\n\nreturn [{ payload: turn }, { payload: counts }, { payload: st.log }, csv];\n",
+        "outputs": 4,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 420,
+        "wires": [
+            [
+                "sb_w_turn"
+            ],
+            [
+                "sb_w_counts"
+            ],
+            [
+                "sb_w_table"
+            ],
+            [
+                "sb_fn_save"
+            ]
+        ]
+    },
+    {
+        "id": "sb_w_turn",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_chores",
+        "order": 1,
+        "width": "0",
+        "height": "0",
+        "name": "Next turn",
+        "label": "Next turn",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "x": 650,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "sb_w_counts",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_chores",
+        "order": 2,
+        "width": "0",
+        "height": "0",
+        "name": "Done",
+        "label": "Done",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "x": 640,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "sb_w_table",
+        "type": "ui-table",
+        "z": "sb_tab",
+        "group": "sb_g_chores",
+        "name": "Chore log",
+        "label": "Chore log",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "maxrows": "8",
+        "passthru": false,
+        "autocols": false,
+        "showSearch": false,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [
+            {
+                "title": "When",
+                "key": "when",
+                "keyType": "key",
+                "type": "text",
+                "width": "",
+                "align": "start"
+            },
+            {
+                "title": "Who",
+                "key": "name",
+                "keyType": "key",
+                "type": "text",
+                "width": "",
+                "align": "start"
+            },
+            {
+                "title": "Fill",
+                "key": "fill",
+                "keyType": "key",
+                "type": "text",
+                "width": "",
+                "align": "start"
+            },
+            {
+                "title": "Result",
+                "key": "result",
+                "keyType": "key",
+                "type": "text",
+                "width": "",
+                "align": "start"
+            }
+        ],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "replace",
+        "x": 640,
+        "y": 460,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "sb_in_rfid",
+        "type": "mqtt in",
+        "z": "sb_tab",
+        "name": "card taps",
+        "topic": "smartbin/group7/rfid",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "sb_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 520,
+        "wires": [
+            [
+                "sb_fn_rfid"
+            ]
+        ]
+    },
+    {
+        "id": "sb_fn_rfid",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Card tap",
+        "func": "// Every card tap (smartbin/group7/rfid): show it and log it.\nconst c = msg.payload;\nif (typeof c !== 'object' || c === null) return null;\nconst who = c.allowed ? c.name : 'Unknown card ' + c.uid;\nreturn [\n    { payload: who + (c.allowed ? '' : ' (denied)') + ' at ' + new Date().toLocaleTimeString() },\n    {\n        csvFile: 'events.csv',\n        csvHeader: ['time', 'event', 'detail'],\n        csvRow: [new Date().toISOString(), c.allowed ? 'scan' : 'scan_denied', c.uid + ' ' + (c.name || '') + ' fill=' + c.fill_pct]\n    }\n];\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 520,
+        "wires": [
+            [
+                "sb_w_scan"
+            ],
+            [
+                "sb_fn_save"
+            ]
+        ]
+    },
+    {
+        "id": "sb_w_scan",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_chores",
+        "order": 3,
+        "width": "0",
+        "height": "0",
+        "name": "Last tap",
+        "label": "Last tap",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "x": 640,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "sb_in_status",
+        "type": "mqtt in",
+        "z": "sb_tab",
+        "name": "online/offline",
+        "topic": "smartbin/group7/status",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "sb_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 580,
+        "wires": [
+            [
+                "sb_fn_status"
+            ]
+        ]
+    },
+    {
+        "id": "sb_fn_status",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Online / offline",
+        "func": "// online / offline (offline is the MQTT last will, sent by EMQX if the bin drops off)\nconst s = String(msg.payload);\nreturn [\n    { payload: s === 'online' ? 'Online' : 'OFFLINE since ' + new Date().toLocaleTimeString() },\n    { csvFile: 'events.csv', csvHeader: ['time', 'event', 'detail'], csvRow: [new Date().toISOString(), 'status', s] }\n];\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 580,
+        "wires": [
+            [
+                "sb_w_status"
+            ],
+            [
+                "sb_fn_save"
+            ]
+        ]
+    },
+    {
+        "id": "sb_w_status",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_rel",
+        "order": 1,
+        "width": "0",
+        "height": "0",
+        "name": "Bin",
+        "label": "Bin",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "x": 640,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "sb_in_info",
+        "type": "mqtt in",
+        "z": "sb_tab",
+        "name": "boot / reconnect info",
+        "topic": "smartbin/group7/info",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "sb_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 640,
+        "wires": [
+            [
+                "sb_fn_info"
+            ]
+        ]
+    },
+    {
+        "id": "sb_fn_info",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Boot / reconnect log",
+        "func": "// Device diagnostics (smartbin/group7/info), sent by the bin on every MQTT connect:\n// \"boot\" = it just started (reset says why: power_on, brownout, task_watchdog, crash...)\n// \"reconnect\" = it was cut off for outage_s seconds and came back on its own.\n// Logged to events.csv so the 72-hour report can explain every gap.\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) return null;\nconst text = d.event === 'boot'\n    ? 'Booted (' + d.reset + ') at ' + new Date().toLocaleString()\n    : 'Reconnected after ' + d.outage_s + ' s at ' + new Date().toLocaleString();\nnode.status({ fill: d.event === 'boot' ? 'yellow' : 'blue', shape: 'dot', text: text });\nreturn [\n    { payload: text + ' | Wi-Fi drops ' + d.wifi_drops + ', MQTT drops ' + d.mqtt_drops },\n    {\n        csvFile: 'events.csv',\n        csvHeader: ['time', 'event', 'detail'],\n        csvRow: [new Date().toISOString(), d.event,\n                 'reset=' + d.reset + ' outage_s=' + d.outage_s + ' wifi_drops=' + d.wifi_drops +\n                 ' mqtt_drops=' + d.mqtt_drops + ' seq=' + d.seq + ' uptime_s=' + d.uptime_s +\n                 ' rssi=' + d.rssi + ' heap=' + d.heap]\n    }\n];\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 640,
+        "wires": [
+            [
+                "sb_w_info"
+            ],
+            [
+                "sb_fn_save"
+            ]
+        ]
+    },
+    {
+        "id": "sb_w_info",
+        "type": "ui-text",
+        "z": "sb_tab",
+        "group": "sb_g_rel",
+        "order": 3,
+        "width": "0",
+        "height": "0",
+        "name": "Last restart / reconnect",
+        "label": "Last event",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 660,
+        "y": 640,
+        "wires": []
+    },
+    {
+        "id": "sb_fn_save",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Save to CSV",
+        "func": "// Appends one row to a CSV file in <your home folder>/smartbin-data/\n// (for example C:\\Users\\<you>\\smartbin-data\\readings.csv). Opens fine in Excel.\nconst dir = path.join(os.homedir(), 'smartbin-data');\nconst file = path.join(dir, msg.csvFile);\nconst esc = v => {\n    const s = (v === undefined || v === null) ? '' : String(v);\n    return /[\",\\n]/.test(s) ? '\"' + s.replace(/\"/g, '\"\"') + '\"' : s;\n};\ntry {\n    fs.mkdirSync(dir, { recursive: true });\n    if (!fs.existsSync(file)) fs.appendFileSync(file, msg.csvHeader.join(',') + '\\n');\n    fs.appendFileSync(file, msg.csvRow.map(esc).join(',') + '\\n');\n    node.status({ fill: 'green', shape: 'dot', text: msg.csvFile + ' ' + new Date().toLocaleTimeString() });\n} catch (e) {\n    node.error('Could not write ' + file + ': ' + e.message, msg);\n}\nreturn null;\n",
+        "outputs": 0,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [
+            {
+                "var": "fs",
+                "module": "fs"
+            },
+            {
+                "var": "path",
+                "module": "path"
+            },
+            {
+                "var": "os",
+                "module": "os"
+            }
+        ],
+        "x": 900,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "sb_inj_load",
+        "type": "inject",
+        "z": "sb_tab",
+        "name": "on start",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "3",
+        "topic": "",
+        "x": 140,
+        "y": 660,
+        "wires": [
+            [
+                "sb_fn_load"
+            ]
+        ]
+    },
+    {
+        "id": "sb_fn_load",
+        "type": "function",
+        "z": "sb_tab",
+        "name": "Load last 24 h from CSV",
+        "func": "// Runs once when Node-RED starts or you Deploy: puts the last 24 h from the CSV\n// files back on the charts and rebuilds the chore log / whose turn.\nconst dir = path.join(os.homedir(), 'smartbin-data');\n\nfunction readCsv(name) {\n    const file = path.join(dir, name);\n    if (!fs.existsSync(file)) return [];\n    const lines = fs.readFileSync(file, 'utf8').split(/\\r?\\n/).filter(l => l.trim());\n    if (lines.length < 2) return [];\n    const head = lines[0].split(',');\n    return lines.slice(1).map(l => {\n        const v = l.split(',');\n        const o = {};\n        head.forEach((h, i) => o[h] = v[i]);\n        return o;\n    });\n}\n\nconst since = Date.now() - 24 * 60 * 60 * 1000;\nconst gas = [], fill = [];\nfor (const r of readCsv('readings.csv')) {\n    const t = Date.parse(r.time);\n    if (!(t >= since)) continue;\n    gas.push({ x: t, y: Number(r.gas_v), series: 'Gas (V)' });\n    gas.push({ x: t, y: Number(r.baseline_v), series: 'Normal (V)' });\n    if (Number(r.fill_pct) >= 0) fill.push({ x: t, y: Number(r.fill_pct), series: 'Fill %' });\n}\nconst chores = readCsv('chores.csv');\nnode.status({ text: gas.length / 2 + ' readings, ' + chores.length + ' chores loaded' });\n\n// payload [] clears a chart first, so a re-deploy doesn't draw everything twice\nreturn [\n    [{ payload: [] }, { payload: gas }],\n    [{ payload: [] }, { payload: fill }],\n    { topic: 'restore', rows: chores }\n];\n",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [
+            {
+                "var": "fs",
+                "module": "fs"
+            },
+            {
+                "var": "path",
+                "module": "path"
+            },
+            {
+                "var": "os",
+                "module": "os"
+            }
+        ],
+        "x": 390,
+        "y": 700,
+        "wires": [
+            [
+                "sb_w_gaschart"
+            ],
+            [
+                "sb_w_fillchart"
+            ],
+            [
+                "sb_fn_chores"
+            ]
+        ]
+    },
+    {
+        "id": "sb_inj_test_full",
+        "type": "inject",
+        "z": "sb_tab",
+        "name": "TEST: bin full email",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "test",
+                "v": "true",
+                "vt": "bool"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"gas_v\": 0.5, \"baseline_v\": 0.45, \"level\": \"OK\", \"dist_mm\": 60, \"fill_pct\": 95, \"seq\": 0, \"uptime_s\": 0, \"rssi\": -55}",
+        "payloadType": "json",
+        "x": 160,
+        "y": 300,
+        "wires": [
+            [
+                "sb_fn_alerts"
+            ]
+        ]
+    },
+    {
+        "id": "sb_inj_test_chore",
+        "type": "inject",
+        "z": "sb_tab",
+        "name": "TEST: Navid emptied bin",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "test",
+        "payload": "{\"uid\": \"TEST\", \"name\": \"Navid\", \"fill_before\": 92, \"fill_after\": 4, \"confirmed\": true, \"reason\": \"emptied\", \"took_s\": 45, \"uptime_s\": 0}",
+        "payloadType": "json",
+        "x": 170,
+        "y": 460,
+        "wires": [
+            [
+                "sb_fn_chores"
+            ]
+        ]
+    },
+    {
+        "id": "sb_broker",
+        "type": "mqtt-broker",
+        "name": "EMQX Smart Bin",
+        "broker": "j8393166.ala.us-east-1.emqxsl.com",
+        "port": "8883",
+        "tls": "sb_tls",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "sb_g_now",
+        "type": "ui-group",
+        "name": "Bin right now",
+        "page": "sb_ui_page",
+        "width": "4",
+        "height": "1",
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "sb_g_hist",
+        "type": "ui-group",
+        "name": "Last 24 hours",
+        "page": "sb_ui_page",
+        "width": "12",
+        "height": "1",
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "sb_g_rel",
+        "type": "ui-group",
+        "name": "Connection",
+        "page": "sb_ui_page",
+        "width": "4",
+        "height": "1",
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "sb_g_chores",
+        "type": "ui-group",
+        "name": "Whose turn",
+        "page": "sb_ui_page",
+        "width": "4",
+        "height": "1",
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "sb_tls",
+        "type": "tls-config",
+        "name": "EMQX TLS",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "servername": "",
+        "verifyservercert": true,
+        "alpnprotocol": ""
+    },
+    {
+        "id": "sb_ui_page",
+        "type": "ui-page",
+        "name": "Smart Bin",
+        "ui": "sb_ui_base",
+        "path": "/smartbin",
+        "icon": "delete",
+        "layout": "grid",
+        "theme": "sb_ui_theme",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "sb_ui_base",
+        "type": "ui-base",
+        "name": "Smart Bin",
+        "path": "/dashboard",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "navigationStyle": "default",
+        "titleBarStyle": "default"
+    },
+    {
+        "id": "sb_ui_theme",
+        "type": "ui-theme",
+        "name": "Smart Bin",
+        "colors": {
+            "surface": "#2e7d32",
+            "primary": "#2e7d32",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "e0eeb98eb8f62d7b",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.38.0",
+            "node-red-node-email": "5.2.5"
+        }
+    }
 ]
